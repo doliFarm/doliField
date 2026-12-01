@@ -116,37 +116,55 @@ class box_dolifield_weather extends ModeleBoxes
 				$i++;
 				continue;
 			}
+			$limit = DoliFieldWeather::thresholds();
 			$tmin = null;
 			$tmax = null;
 			$rain = 0.0;
 			$wind = 0.0;
+			// Hours outside the thresholds of the treatments: the reasons when there is no window
+			$against = array('wind' => 0, 'rain' => 0, 'heat' => 0);
 			foreach ($forecast as $h) {
 				if ($h['temp'] !== null) {
 					$tmin = ($tmin === null ? $h['temp'] : min($tmin, $h['temp']));
 					$tmax = ($tmax === null ? $h['temp'] : max($tmax, $h['temp']));
+					$against['heat'] += ($h['temp'] > $limit['temp'] ? 1 : 0);
 				}
 				$rain += (float) $h['precip'];
 				$wind = max($wind, (float) $h['wind']);
+				$against['wind'] += ((float) $h['wind'] > $limit['wind'] ? 1 : 0);
+				$against['rain'] += ((float) $h['precip'] > 0 ? 1 : 0);
 			}
-			$limit = DoliFieldWeather::thresholds();
 			$temp = DoliFieldWeather::num((float) $tmin, 0).' / '.DoliFieldWeather::num((float) $tmax, 0).' °C';
 			if ($tmin !== null && $tmin <= 0) {
-				$temp = dolGetBadge($langs->trans('WeatherFrost'), '', 'danger').' '.$temp;
+				$temp = self::chip('err', $langs->trans('WeatherFrost')).' '.$temp;
 			}
 			$raintext = DoliFieldWeather::num($rain).' mm';
 			if ($rain >= self::HEAVY_RAIN_MM) {
-				$raintext = '<span class="error">'.$raintext.'</span>';
+				$raintext = self::chip('err', $raintext);
 			}
 			$windtext = DoliFieldWeather::num($wind).' m/s';
 			if ($wind > $limit['wind']) {
-				$windtext = '<span class="warning">'.$windtext.'</span>';
+				$windtext = self::chip('warn', $windtext);
 			}
 			$windows = $weather->getTreatmentWindows($station['id'], 48);
-			$window = (count($windows) ? dol_print_date($windows[0]['from'], 'dayhourreduceformat', 'tzuserrel').' - '.dol_print_date($windows[0]['to'], 'hour', 'tzuserrel') : '<span class="opacitymedium">'.$langs->trans('WeatherNoWindow').'</span>');
+			if (count($windows)) {
+				$sameday = (dol_print_date($windows[0]['to'], '%Y%m%d', 'tzuserrel') == dol_print_date($windows[0]['from'], '%Y%m%d', 'tzuserrel'));
+				$window = self::chip('ok', dol_print_date($windows[0]['from'], 'dayhourreduceformat', 'tzuserrel').' -', '', dol_print_date($windows[0]['to'], ($sameday ? 'hour' : 'dayhourreduceformat'), 'tzuserrel'));
+			} else {
+				// No window: the reasons, most frequent first (hours over the thresholds in the 48 hours)
+				arsort($against);
+				$reasons = array();
+				foreach ($against as $code => $nb) {
+					if ($nb > 0) {
+						$reasons[] = $langs->trans('WeatherReason'.ucfirst($code));
+					}
+				}
+				$window = self::chip('warn', $langs->trans('WeatherNoWindowShort').(count($reasons) ? ':' : ''), $langs->trans('WeatherNoWindow'), implode(', ', array_slice($reasons, 0, 2)));
+			}
 			$this->info_box_contents[$i][] = array('td' => 'class="nowraponall"', 'text' => $temp, 'asis' => 1);
 			$this->info_box_contents[$i][] = array('td' => 'class="right nowraponall"', 'text' => $raintext, 'asis' => 1);
 			$this->info_box_contents[$i][] = array('td' => 'class="right nowraponall"', 'text' => $windtext, 'asis' => 1);
-			$this->info_box_contents[$i][] = array('td' => 'class="right nowraponall" title="'.dol_escape_htmltag($langs->trans((function_exists('dolifarmHelpKey') ? dolifarmHelpKey('WeatherWindowHelp') : 'WeatherWindowHelp'))).'"', 'text' => $window, 'asis' => 1);
+			$this->info_box_contents[$i][] = array('td' => 'class="right" title="'.dol_escape_htmltag($langs->trans((function_exists('dolifarmHelpKey') ? dolifarmHelpKey('WeatherWindowHelp') : 'WeatherWindowHelp'))).'"', 'text' => $window, 'asis' => 1);
 			$i++;
 		}
 		if ($i == 0) {
@@ -154,6 +172,22 @@ class box_dolifield_weather extends ModeleBoxes
 		} else {
 			$this->info_box_contents[$i][] = array('td' => 'colspan="5" class="opacitymedium small"', 'text' => $langs->trans('BoxWeather48hLegend').' '.$langs->trans('WeatherAttributionMetno'));
 		}
+	}
+
+	/**
+	 * Coloured label (the chips of the dashboard of doliFarm, styled by its stylesheet)
+	 *
+	 * @param	string	$level	ok, warn or err
+	 * @param	string	$text	Text, already escaped or html
+	 * @param	string	$title	Tooltip
+	 * @param	string	$more	Second part, on the same line when there is room, otherwise under the first one
+	 * @return	string
+	 */
+	private static function chip(string $level, string $text, string $title = '', string $more = ''): string
+	{
+		$style = ($more !== '' ? ' style="flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; border-radius: 8px;"' : '');
+		$text = ($more !== '' ? '<span class="nowraponall">'.$text.'</span><span class="nowraponall">'.$more.'</span>' : $text);
+		return '<span class="dolifarm-wg"><span class="dolifarm-dash-chip '.$level.'"'.$style.($title !== '' ? ' title="'.dol_escape_htmltag($title).'"' : '').'>'.$text.'</span></span>';
 	}
 
 	/**
