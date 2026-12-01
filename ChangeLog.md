@@ -1,5 +1,14 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.3.7 (2026-12-01)
+
+Etichette colorate nel widget meteo delle 48 ore, come nella nuova grafica della dashboard di doliFarm (fase G4). Nessuna riattivazione.
+
+- **Prima finestra per i trattamenti**: etichetta verde con inizio e fine; se la finestra continua in un altro giorno la fine ha anche la data (prima "01/12 16:00 - 16:00" per una finestra di due giorni).
+- **Nessuna finestra**: etichetta arancio con i motivi più frequenti nelle 48 ore (vento, pioggia, caldo oltre le soglie della configurazione), al posto del testo grigio.
+- **Gelo** e **pioggia forte** in rosso, **vento** oltre la soglia in arancio, con le stesse etichette (prima badge di Dolibarr e testo colorato).
+- L'etichetta della finestra va a capo tra le sue due parti quando il riquadro è stretto. Le etichette usano lo stile di doliFarm (`css/dolifarm.css`): svuotare la cache del browser.
+
 ## 0.3.6 (2026-12-01)
 
 Testi dell'audit 01 e filtro per azienda del widget meteo. Nessuna riattivazione.
