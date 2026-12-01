@@ -79,6 +79,10 @@ class box_dolifield_weather extends ModeleBoxes
 		if (function_exists('dolifarmSqlSocFilter')) {
 			$sql .= dolifarmSqlSocFilter($user, 't.fk_soc');
 		}
+		// One farm only (dashboard of doliFarm)
+		if (!empty($this->filters['fk_soc'])) {
+			$sql .= " AND t.fk_soc = ".((int) $this->filters['fk_soc']);
+		}
 		$sql .= " ORDER BY t.ref";
 		$resql = $this->db->query($sql);
 		$plots = array();

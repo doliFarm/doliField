@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Widget meteo delle 48 ore: filtro su un'azienda, usato dalla dashboard di doliFarm.
+
 Audit 01 della dashboard, fase 1: "processo pianificato" come nel menu di Dolibarr (prima "lavoro pianificato").
 
 ## 0.3.5 (2026-11-24)
