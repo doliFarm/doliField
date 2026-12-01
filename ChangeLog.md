@@ -1,5 +1,13 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.3.6 (2026-12-01)
+
+Testi dell'audit 01 e filtro per azienda del widget meteo. Nessuna riattivazione.
+
+- Widget meteo delle 48 ore: filtro su un'azienda, usato dalla dashboard di doliFarm.
+
+Audit 01 della dashboard, fase 1: "processo pianificato" come nel menu di Dolibarr (prima "lavoro pianificato").
+
 ## 0.3.5 (2026-11-24)
 
 Menu della suite. Dopo l'aggiornamento **riattivare doliField** (menu); da usare con doliFarm 1.6.1.
