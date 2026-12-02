@@ -18,9 +18,9 @@
 # Generic
 #
 ModuleDoliFieldName = doliField
-ModuleDoliFieldDesc = Dati di campo della suite doliFarm: sensori, meteo, satellite e videocamere, collegati ad appezzamenti, fabbricati e silos (in sviluppo)
-DoliFieldTopMenu = Campo
-Permission50003001 = Consultare i dati di campo
+ModuleDoliFieldDesc = Sensori e meteo della suite doliFarm: sensori, meteo, satellite e videocamere, collegati ad appezzamenti, fabbricati e silos (in sviluppo)
+DoliFieldTopMenu = Sensori e meteo
+Permission50003001 = Consultare sensori e meteo
 
 #
 # Admin page
@@ -34,7 +34,7 @@ DoliFieldAbout = Informazioni su doliField
 #
 # Area page
 #
-DoliFieldArea = Dati di campo
+DoliFieldArea = Sensori e meteo
 DoliFieldInDevelopment = Modulo in sviluppo
 DoliFieldInDevelopmentHelp = Questa pagina mostra valori di esempio: nessun sensore, stazione meteo o servizio satellitare è ancora collegato.
 DoliFieldDemoData = Dati di esempio

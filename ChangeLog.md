@@ -1,5 +1,11 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.3.8 (2026-12-02)
+
+Nome "Sensori e meteo" (audit 02 di doliFarm, fase 1). Da installare con doliFarm 1.14.0. Nessuna riattivazione.
+
+- **"Sensori e meteo"** al posto di "Dati di campo" (audit 02 di doliFarm, decisione D1): sezione del menu, pagina, descrizione del modulo e permesso (en "Sensors and weather", fr "Capteurs et météo"). Nessuna riattivazione.
+
 ## 0.3.7 (2026-12-01)
 
 Etichette colorate nel widget meteo delle 48 ore, come nella nuova grafica della dashboard di doliFarm (fase G4). Nessuna riattivazione.
