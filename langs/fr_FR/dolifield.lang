@@ -229,3 +229,19 @@ WeatherObservedDaysHelp = Jours en heure UTC ; la dernière colonne indique les 
 WeatherHours = Heures
 WeatherAttributionMeteohub = Données mesurées : ItaliaMeteo MeteoHub (%s), licence CC BY 4.0.
 WeatherStationNotSearched = Station pas encore recherchée : la tâche planifiée « Données mesurées des stations » le fait
+
+# Weather of a farm (box of the farm dossier of doliFarm)
+WeatherFarmTitle = Météo de l'exploitation
+WeatherFarmDetails = Détails
+WeatherFarmNoPoint = Aucune parcelle de l'exploitation n'a de point météo : latitude et longitude sont nécessaires.
+WeatherFarmNoForecast = Prévisions pas encore téléchargées.
+WeatherFarmNow = Maintenant
+WeatherFarmRh = HR %s %%
+WeatherFarmWind = vent %s m/s
+WeatherFarmRain = pluie %s mm
+WeatherFarmMeasured = mesuré à %s à %s
+WeatherFarmForecastNow = prévision
+WeatherFarmTminTmax = Min / max
+WeatherFarmMorePoints = (point de %s parcelles sur %s)
+WeatherFarmDays = Jours de prévision dans le dossier
+WeatherFarmDaysHelp = Jours de prévision dans l'encadré météo de la fiche du dossier de l'exploitation (de 1 à 9). Par défaut 3.
