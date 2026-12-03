@@ -1,6 +1,8 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
-## Non rilasciata
+## 0.4.3 (2026-12-03)
+
+Da installare con doliFarm 1.16.2 e doliTrace 1.12.1. Nessuna riattivazione, nessuna modifica al database.
 
 - Traduzione in spagnolo (`langs/es_ES/dolifield.lang`), con le stesse chiavi dell'italiano. Nessuna riattivazione.
 
