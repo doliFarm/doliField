@@ -94,7 +94,10 @@ class modDoliField extends DolibarrModules
 		$this->warnings_activation = array();
 		$this->warnings_activation_ext = array();
 
-		$this->const = array();
+		// Stations of ItaliaMeteo MeteoHub (open data): on by default
+		$this->const = array(
+			0 => array('DOLIFIELD_METEOHUB_ENABLED', 'chaine', '1', 'Use the stations of ItaliaMeteo MeteoHub (open data)', 0, 'current', 0),
+		);
 
 		if (!isModEnabled("dolifield")) {
 			$conf->dolifield = new stdClass();
@@ -134,6 +137,20 @@ class modDoliField extends DolibarrModules
 				'method' => 'cronForecast',
 				'parameters' => '',
 				'comment' => 'Weather of the plots: forecasts of MET Norway (every 3 hours for each weather point)',
+				'frequency' => 1,
+				'unitfrequency' => 3600,
+				'status' => 1,
+				'test' => 'isModEnabled("dolifield")',
+				'priority' => 50,
+			),
+			2 => array(
+				'label' => 'DolifieldObservedJob',
+				'jobtype' => 'method',
+				'class' => '/dolifield/class/dolifieldweather.class.php',
+				'objectname' => 'DoliFieldWeather',
+				'method' => 'cronObserved',
+				'parameters' => '',
+				'comment' => 'Weather of the plots: observations of the nearest stations of ItaliaMeteo MeteoHub (open data, every hour)',
 				'frequency' => 1,
 				'unitfrequency' => 3600,
 				'status' => 1,

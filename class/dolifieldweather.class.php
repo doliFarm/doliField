@@ -28,6 +28,9 @@
  *
  * The forecasts come from MET Norway Locationforecast 2.0 (licence CC BY 4.0, no key, User-Agent with a contact and
  * cache headers required), for the same weather points: hourly for about 2.5 days, then every 6 hours up to 9 days.
+ * The measured values come from the stations of ItaliaMeteo MeteoHub (open data, licence CC BY 4.0, no account):
+ * each plot is linked to the nearest station with temperature and precipitation; the open service gives only the
+ * last days, so the hourly values are loaded every hour and kept forever.
  * The conditions of a period (treatment, operation) are read from the best values of each hour: observed, then
  * reanalysis, then the last forecast made before the hour.
  */
@@ -43,6 +46,8 @@ class DoliFieldWeather
 {
 	/** Source: ERA5-Land of Copernicus (grid point) */
 	const SOURCE_ERA5LAND = 'era5land';
+	/** Source: station of ItaliaMeteo MeteoHub (open data, CC BY 4.0) */
+	const SOURCE_METEOHUB = 'meteohub';
 
 	/** Kinds of values */
 	const KIND_REANALYSIS = 1;
@@ -78,6 +83,25 @@ class DoliFieldWeather
 	const MAX_REQUESTS_PER_RUN = 5;
 	/** Failed downloads or loads of a request done, before sending a new one */
 	const MAX_DOWNLOAD_ERRORS = 5;
+
+	/** ItaliaMeteo MeteoHub: API without account (open data: about the last 10 days) */
+	const METEOHUB_URL = 'https://meteohub.agenziaitaliameteo.it/api/';
+	/** Group of licences asked to MeteoHub (mandatory in the queries) */
+	const METEOHUB_LICENCE_GROUP = 'CCBY_COMPLIANT';
+	/** Networks left out: amateur stations, buoys at sea */
+	const METEOHUB_EXCLUDED_NETWORKS = array('mnw', 'boa', 'marefe');
+	/** Days asked at most (the open service gives about 10 days) */
+	const METEOHUB_OPEN_DAYS = 9;
+	/** Days of one call (the service accepts at most 3) */
+	const METEOHUB_DAYS_PER_CALL = 2;
+	/** Days between two searches of the stations near the plots */
+	const METEOHUB_SEARCH_EVERY_DAYS = 7;
+	/** Hours looked at to know what a station measures */
+	const METEOHUB_SEARCH_HOURS = 6;
+	/** Priority of the link of a plot to a station: after the grid point (30), that stays the first point */
+	const METEOHUB_PRIORITY = 40;
+	/** Hours between two loads of the observations of a station */
+	const OBSERVED_EVERY_HOURS = 1;
 
 	/** Variables of ERA5-Land requested */
 	const ERA5LAND_VARIABLES = array(
@@ -169,25 +193,10 @@ class DoliFieldWeather
 	{
 		global $conf;
 
-		dol_include_once('/dolifarm/lib/dolifarm_farm.lib.php');
-
-		$sql = "SELECT t.rowid, t.geo_lat, t.geo_lon FROM ".$this->db->prefix()."dolifarm_plot as t";
-		$sql .= " WHERE t.entity = ".((int) $conf->entity);
-		$sql .= " AND (t.status IS NULL OR t.status <> 9)";
-		$sql .= " AND t.geo_lat IS NOT NULL AND t.geo_lon IS NOT NULL AND (t.geo_lat <> 0 OR t.geo_lon <> 0)";
-		if (function_exists('dolifarmSqlManagedFarmFilter')) {
-			$sql .= dolifarmSqlManagedFarmFilter('t.fk_soc');
-		}
-		$resql = $this->db->query($sql);
-		if (!$resql) {
-			$this->error = $this->db->lasterror();
+		$plots = $this->getPlotPositions();
+		if ($plots === false) {
 			return -1;
 		}
-		$plots = array();
-		while ($obj = $this->db->fetch_object($resql)) {
-			$plots[(int) $obj->rowid] = array('lat' => (float) $obj->geo_lat, 'lon' => (float) $obj->geo_lon);
-		}
-		$this->db->free($resql);
 
 		$this->db->begin();
 		$nb = 0;
@@ -243,20 +252,99 @@ class DoliFieldWeather
 			$this->db->rollback();
 			return -1;
 		}
-		// Points used or not
-		$sql = "UPDATE ".$this->db->prefix()."dolifield_weather_station SET status = 0 WHERE entity = ".((int) $conf->entity);
-		if (count($used)) {
-			$sql .= " AND rowid NOT IN (".$this->db->sanitize(implode(',', $used)).")";
-		}
-		$sql2 = "UPDATE ".$this->db->prefix()."dolifield_weather_station SET status = 1 WHERE entity = ".((int) $conf->entity);
-		$sql2 .= " AND rowid IN (".(count($used) ? $this->db->sanitize(implode(',', $used)) : '0').")";
-		if (!$this->db->query($sql) || !$this->db->query($sql2)) {
-			$this->error = $this->db->lasterror();
+		// Points used or not (grid points and stations)
+		if (!$this->refreshStationStatus()) {
 			$this->db->rollback();
 			return -1;
 		}
 		$this->db->commit();
 		return $nb;
+	}
+
+	/**
+	 * Positions of the plots that can have the weather: with coordinates, not disabled, of the managed farms
+	 *
+	 * @return	array<int,array{lat:float,lon:float}>|false		By id of the plot, false if error
+	 */
+	public function getPlotPositions()
+	{
+		global $conf;
+
+		dol_include_once('/dolifarm/lib/dolifarm_farm.lib.php');
+
+		$sql = "SELECT t.rowid, t.geo_lat, t.geo_lon FROM ".$this->db->prefix()."dolifarm_plot as t";
+		$sql .= " WHERE t.entity = ".((int) $conf->entity);
+		$sql .= " AND (t.status IS NULL OR t.status <> 9)";
+		$sql .= " AND t.geo_lat IS NOT NULL AND t.geo_lon IS NOT NULL AND (t.geo_lat <> 0 OR t.geo_lon <> 0)";
+		if (function_exists('dolifarmSqlManagedFarmFilter')) {
+			$sql .= dolifarmSqlManagedFarmFilter('t.fk_soc');
+		}
+		$sql .= " ORDER BY t.rowid";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		$plots = array();
+		while ($obj = $this->db->fetch_object($resql)) {
+			$plots[(int) $obj->rowid] = array('lat' => (float) $obj->geo_lat, 'lon' => (float) $obj->geo_lon);
+		}
+		$this->db->free($resql);
+		return $plots;
+	}
+
+	/**
+	 * Link a plot to a weather point, or update the distance of the link
+	 *
+	 * @param	int		$plotid		Id of the plot
+	 * @param	int		$stationid	Id of the point
+	 * @param	int		$priority	Priority (lower first)
+	 * @param	float	$distance	Distance in km
+	 * @return	bool
+	 */
+	private function linkPlot(int $plotid, int $stationid, int $priority, float $distance): bool
+	{
+		global $conf;
+
+		$sql = "SELECT rowid FROM ".$this->db->prefix()."dolifield_weather_plot";
+		$sql .= " WHERE entity = ".((int) $conf->entity)." AND fk_plot = ".((int) $plotid)." AND fk_station = ".((int) $stationid);
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		$link = $this->db->fetch_object($resql);
+		$this->db->free($resql);
+		if ($link) {
+			$sql = "UPDATE ".$this->db->prefix()."dolifield_weather_plot SET priority = ".((int) $priority).", distance_km = ".((float) $distance)." WHERE rowid = ".((int) $link->rowid);
+		} else {
+			$sql = "INSERT INTO ".$this->db->prefix()."dolifield_weather_plot (entity, fk_plot, fk_station, priority, distance_km, datec)";
+			$sql .= " VALUES (".((int) $conf->entity).", ".((int) $plotid).", ".((int) $stationid).", ".((int) $priority).", ".((float) $distance).", '".$this->db->idate(dol_now())."')";
+		}
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Status of the weather points of the entity: used if at least one plot is linked to it (the data are kept)
+	 *
+	 * @return	bool
+	 */
+	private function refreshStationStatus(): bool
+	{
+		global $conf;
+
+		$sql = "UPDATE ".$this->db->prefix()."dolifield_weather_station SET status = (CASE WHEN EXISTS (SELECT p.rowid FROM ".$this->db->prefix()."dolifield_weather_plot as p";
+		$sql .= " WHERE p.fk_station = ".$this->db->prefix()."dolifield_weather_station.rowid) THEN 1 ELSE 0 END)";
+		$sql .= " WHERE entity = ".((int) $conf->entity);
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -266,9 +354,10 @@ class DoliFieldWeather
 	 * @param	string	$code		Code of the point for the source
 	 * @param	float	$lat		Latitude
 	 * @param	float	$lon		Longitude
+	 * @param	?string	$label		Label (null: from the grid point of ERA5-Land)
 	 * @return	int					Id, <0 if error
 	 */
-	public function getOrCreateStation(string $source, string $code, float $lat, float $lon): int
+	public function getOrCreateStation(string $source, string $code, float $lat, float $lon, ?string $label = null): int
 	{
 		global $conf;
 
@@ -284,7 +373,9 @@ class DoliFieldWeather
 		if ($obj) {
 			return (int) $obj->rowid;
 		}
-		$label = 'ERA5-Land '.sprintf('%.2f, %.2f', $lat, $lon);
+		if ($label === null) {
+			$label = 'ERA5-Land '.sprintf('%.2f, %.2f', $lat, $lon);
+		}
 		$sql = "INSERT INTO ".$this->db->prefix()."dolifield_weather_station (entity, source, source_code, label, latitude, longitude, status, history_status, datec)";
 		$sql .= " VALUES (".((int) $conf->entity).", '".$this->db->escape($source)."', '".$this->db->escape($code)."', '".$this->db->escape($label)."',";
 		$sql .= " ".((float) $lat).", ".((float) $lon).", 1, ".self::HISTORY_TODO.", '".$this->db->idate(dol_now())."')";
@@ -1338,6 +1429,625 @@ class DoliFieldWeather
 
 
 	/*
+	 * Observations of the stations: ItaliaMeteo MeteoHub, open data (CC BY 4.0, no account: about the last 10 days)
+	 */
+
+	/**
+	 * The stations of MeteoHub are used (setup, on by default)
+	 *
+	 * @return	bool
+	 */
+	public static function meteohubEnabled(): bool
+	{
+		return (getDolGlobalString('DOLIFIELD_METEOHUB_ENABLED', '1') !== '0');
+	}
+
+	/**
+	 * Maximum distance between a plot and its station, from the setup
+	 *
+	 * @return	float	km
+	 */
+	public static function meteohubMaxKm(): float
+	{
+		$value = str_replace(',', '.', getDolGlobalString('DOLIFIELD_METEOHUB_MAX_KM'));
+		return (is_numeric($value) && (float) $value >= 1 ? min(50.0, (float) $value) : 15.0);
+	}
+
+	/**
+	 * Attribution of the networks of MeteoHub used by the stations (saved at the last search)
+	 *
+	 * @return	array<string,string>	By network
+	 */
+	public static function meteohubAttributions(): array
+	{
+		$list = json_decode(getDolGlobalString('DOLIFIELD_METEOHUB_ATTRIBUTIONS'), true);
+		return (is_array($list) ? $list : array());
+	}
+
+	/**
+	 * Call of the API of MeteoHub (open services, no account)
+	 *
+	 * @param	string					$path		Path after /api/
+	 * @param	array<string,string>	$params		Parameters of the query
+	 * @param	int						$httpcode	HTTP code of the answer
+	 * @return	mixed						Decoded JSON, false if error (message in $this->error)
+	 */
+	private function meteohubCall(string $path, array $params, int &$httpcode = 0)
+	{
+		global $langs;
+
+		$url = self::METEOHUB_URL.$path.(count($params) ? '?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');
+		$ch = curl_init($url);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+		curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 120);
+		curl_setopt($ch, CURLOPT_ENCODING, '');
+		if (getDolGlobalString('MAIN_CURL_DISABLE_VERIFYPEER')) {
+			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+		}
+		curl_setopt($ch, CURLOPT_HTTPHEADER, array('Accept: application/json'));
+		curl_setopt($ch, CURLOPT_USERAGENT, self::metnoUserAgent());
+		$response = curl_exec($ch);
+		$httpcode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		$curlerror = curl_error($ch);
+		unset($ch);
+
+		dol_syslog(__METHOD__.' '.$path.' http_code='.$httpcode);
+		if ($response === false || $httpcode == 0) {
+			$this->error = $langs->trans('WeatherMeteohubError', $curlerror);
+			return false;
+		}
+		$data = json_decode((string) $response, true);
+		if ($httpcode != 200) {
+			$this->error = $langs->trans('WeatherMeteohubError', 'HTTP '.$httpcode.(is_string($data) ? ' '.dol_trunc($data, 200) : ''));
+			return false;
+		}
+		if ($data === null) {
+			$this->error = $langs->trans('WeatherMeteohubError', 'JSON');
+			return false;
+		}
+		return $data;
+	}
+
+	/**
+	 * Networks of stations of MeteoHub with an open licence (CC BY) and a known area
+	 *
+	 * @return	array<string,array{attribution:string,box:array{0:float,1:float,2:float,3:float}}>|false	By id: attribution
+	 *																	and box (lonmin, latmin, lonmax, latmax), false if error
+	 */
+	public function meteohubNetworks()
+	{
+		global $langs;
+
+		$data = $this->meteohubCall('datasets', array('licenceSpecs' => 'true'));
+		if ($data === false) {
+			return false;
+		}
+		if (!is_array($data)) {
+			$this->error = $langs->trans('WeatherMeteohubError', 'datasets');
+			return false;
+		}
+		$result = array();
+		foreach ($data as $ds) {
+			if (!is_array($ds) || ($ds['category'] ?? '') !== 'OBS' || ($ds['group_license'] ?? '') !== self::METEOHUB_LICENCE_GROUP
+				|| empty($ds['is_public']) || in_array((string) ($ds['id'] ?? ''), self::METEOHUB_EXCLUDED_NETWORKS, true)) {
+				continue;
+			}
+			// Area: the box of the polygon (WKT "POLYGON ((lon lat, ...))")
+			if (!preg_match_all('/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/', (string) ($ds['bounding'] ?? ''), $m) || !count($m[1])) {
+				continue;
+			}
+			$lons = array_map('floatval', $m[1]);
+			$lats = array_map('floatval', $m[2]);
+			$attribution = trim((string) ($ds['attribution_description'] ?? ''));
+			$result[(string) $ds['id']] = array(
+				'attribution' => ($attribution !== '' ? $attribution : (string) ($ds['attribution'] ?? $ds['id'])),
+				'box' => array(min($lons), min($lats), max($lons), max($lats)),
+			);
+		}
+		return $result;
+	}
+
+	/**
+	 * Time of a value of MeteoHub (UTC)
+	 *
+	 * @param	string	$value	Time (2026-12-02T00:05:00)
+	 * @return	?int			Timestamp, null if not valid
+	 */
+	private static function meteohubTime(string $value): ?int
+	{
+		if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/', $value, $m)) {
+			return null;
+		}
+		return gmmktime((int) $m[4], (int) $m[5], (int) ($m[6] ?? 0), (int) $m[2], (int) $m[3], (int) $m[1]);
+	}
+
+	/**
+	 * Seconds of accumulation of a product of MeteoHub (time range "1,0,300": 5 minutes)
+	 *
+	 * @param	array<string,mixed>	$prod	Product
+	 * @return	int
+	 */
+	private static function meteohubStep(array $prod): int
+	{
+		$trange = explode(',', (string) ($prod['trange'] ?? ''));
+		return (int) ($trange[2] ?? 0);
+	}
+
+	/**
+	 * Query of a period for MeteoHub
+	 *
+	 * @param	int		$from	Start (timestamp)
+	 * @param	int		$to		End (timestamp)
+	 * @return	string
+	 */
+	private static function meteohubQuery(int $from, int $to): string
+	{
+		return 'reftime:>='.gmdate('Y-m-d H:i', $from).',<='.gmdate('Y-m-d H:i', $to).';license:'.self::METEOHUB_LICENCE_GROUP;
+	}
+
+	/**
+	 * Link each plot to the nearest station of MeteoHub that measures temperature and precipitation, within the
+	 * distance of the setup
+	 *
+	 * The grid point of ERA5-Land stays the first point of the plot (history, forecasts); the station adds the
+	 * measured values. The search runs again once a week, or when the plots or the distance change.
+	 *
+	 * @param	bool	$force	Search even if not due
+	 * @return	int				Plots with a station, -1 if error (the links are kept), -2 if the search was not due
+	 */
+	public function syncObservedStations(bool $force = false): int
+	{
+		global $conf;
+
+		if (!self::meteohubEnabled()) {
+			$sql = "DELETE FROM ".$this->db->prefix()."dolifield_weather_plot WHERE entity = ".((int) $conf->entity);
+			$sql .= " AND fk_station IN (SELECT s.rowid FROM ".$this->db->prefix()."dolifield_weather_station as s WHERE s.source = '".$this->db->escape(self::SOURCE_METEOHUB)."')";
+			if (!$this->db->query($sql) || !$this->refreshStationStatus()) {
+				$this->error = $this->db->lasterror();
+				return -1;
+			}
+			return -2;
+		}
+
+		$plots = $this->getPlotPositions();
+		if ($plots === false) {
+			return -1;
+		}
+		$maxkm = self::meteohubMaxKm();
+		$now = dol_now();
+		$key = md5(json_encode($plots).'|'.$maxkm);
+		if (!$force && getDolGlobalString('DOLIFIELD_METEOHUB_SEARCH_KEY') === $key
+			&& getDolGlobalInt('DOLIFIELD_METEOHUB_SEARCH_DATE') > $now - self::METEOHUB_SEARCH_EVERY_DAYS * 86400) {
+			return -2;
+		}
+
+		$best = array();
+		$attributions = array();
+		if (count($plots)) {
+			$networks = $this->meteohubNetworks();
+			if ($networks === false) {
+				return -1;
+			}
+			$buffer = $maxkm / 111.0;
+			// Plots inside the area of each network
+			$bynet = array();
+			foreach ($plots as $plotid => $pos) {
+				foreach ($networks as $net => $info) {
+					$b = $info['box'];
+					$lonbuffer = $buffer / max(0.2, cos(deg2rad($pos['lat'])));
+					if ($pos['lon'] >= $b[0] - $lonbuffer && $pos['lon'] <= $b[2] + $lonbuffer && $pos['lat'] >= $b[1] - $buffer && $pos['lat'] <= $b[3] + $buffer) {
+						$bynet[$net][$plotid] = $pos;
+					}
+				}
+			}
+			// Stations of each network around its plots, with what they measured in the last hours
+			$query = self::meteohubQuery($now - self::METEOHUB_SEARCH_HOURS * 3600, $now);
+			foreach ($bynet as $net => $netplots) {
+				$lats = array_column($netplots, 'lat');
+				$lons = array_column($netplots, 'lon');
+				$lonbuffer = $buffer / max(0.2, cos(deg2rad(max(array_map('abs', $lats)))));
+				$data = $this->meteohubCall('observations', array(
+					'networks' => $net,
+					'q' => $query,
+					'lonmin' => sprintf('%.4F', min($lons) - $lonbuffer),
+					'latmin' => sprintf('%.4F', min($lats) - $buffer),
+					'lonmax' => sprintf('%.4F', max($lons) + $lonbuffer),
+					'latmax' => sprintf('%.4F', max($lats) + $buffer),
+				));
+				if ($data === false) {
+					return -1;
+				}
+				foreach ((is_array($data) && isset($data['data']) && is_array($data['data']) ? $data['data'] : array()) as $item) {
+					$stat = (is_array($item['stat'] ?? null) ? $item['stat'] : array());
+					if (!isset($stat['lat'], $stat['lon']) || !is_numeric($stat['lat']) || !is_numeric($stat['lon'])) {
+						continue;
+					}
+					$vars = array();
+					foreach ((is_array($item['prod'] ?? null) ? $item['prod'] : array()) as $prod) {
+						$vars[(string) ($prod['var'] ?? '')] = true;
+					}
+					// Temperature and precipitation: the stations of the river level only, or of the rain only, are left out
+					if (empty($vars['B12101']) || empty($vars['B13011'])) {
+						continue;
+					}
+					$name = '';
+					foreach ((is_array($stat['details'] ?? null) ? $stat['details'] : array()) as $detail) {
+						if (($detail['var'] ?? '') === 'B01019') {
+							$name = trim((string) $detail['val']);
+						}
+					}
+					foreach ($netplots as $plotid => $pos) {
+						$distance = self::distanceKm($pos['lat'], $pos['lon'], (float) $stat['lat'], (float) $stat['lon']);
+						if ($distance <= $maxkm && (!isset($best[$plotid]) || $distance < $best[$plotid]['distance'])) {
+							$best[$plotid] = array('net' => $net, 'lat' => (float) $stat['lat'], 'lon' => (float) $stat['lon'], 'name' => $name, 'distance' => $distance);
+						}
+					}
+				}
+			}
+			foreach ($best as $s) {
+				$attributions[$s['net']] = $networks[$s['net']]['attribution'];
+			}
+		}
+
+		$this->db->begin();
+		foreach ($plots as $plotid => $pos) {
+			$keep = 0;
+			if (isset($best[$plotid])) {
+				$s = $best[$plotid];
+				$code = $s['net'].'/'.sprintf('%.5F_%.5F', $s['lat'], $s['lon']);
+				$keep = $this->getOrCreateStation(self::SOURCE_METEOHUB, $code, $s['lat'], $s['lon'], ($s['name'] !== '' ? $s['name'] : $code));
+				if ($keep <= 0 || !$this->linkPlot($plotid, $keep, self::METEOHUB_PRIORITY, $s['distance'])) {
+					$this->db->rollback();
+					return -1;
+				}
+			}
+			// Other stations of MeteoHub of the plot
+			$sql = "DELETE FROM ".$this->db->prefix()."dolifield_weather_plot";
+			$sql .= " WHERE entity = ".((int) $conf->entity)." AND fk_plot = ".((int) $plotid)." AND fk_station <> ".((int) $keep);
+			$sql .= " AND fk_station IN (SELECT s.rowid FROM ".$this->db->prefix()."dolifield_weather_station as s WHERE s.source = '".$this->db->escape(self::SOURCE_METEOHUB)."')";
+			if (!$this->db->query($sql)) {
+				$this->error = $this->db->lasterror();
+				$this->db->rollback();
+				return -1;
+			}
+		}
+		if (!$this->refreshStationStatus()) {
+			$this->db->rollback();
+			return -1;
+		}
+		$this->db->commit();
+		dolibarr_set_const($this->db, 'DOLIFIELD_METEOHUB_SEARCH_KEY', $key, 'chaine', 0, '', $conf->entity);
+		dolibarr_set_const($this->db, 'DOLIFIELD_METEOHUB_SEARCH_DATE', (string) $now, 'chaine', 0, '', $conf->entity);
+		dolibarr_set_const($this->db, 'DOLIFIELD_METEOHUB_ATTRIBUTIONS', json_encode($attributions + self::meteohubAttributions()), 'chaine', 0, '', $conf->entity);
+		return count($best);
+	}
+
+	/**
+	 * Load the last observations of a station of MeteoHub: hourly values (kept forever, the open service gives
+	 * only the last days) and daily values of the days touched
+	 *
+	 * Each hour holds the values measured after the previous hour and up to it (mean; precipitation summed, given
+	 * only when at least 80% of the steps of the hour arrived).
+	 *
+	 * @param	array<string,mixed>	$station	Weather point (source meteohub)
+	 * @return	int		Hours loaded, -1 if error
+	 */
+	public function updateObservations(array $station): int
+	{
+		global $langs;
+
+		$now = dol_now();
+		if (!preg_match('/^([\w.-]+)\/(-?\d+\.\d+)_(-?\d+\.\d+)$/', (string) $station['code'], $m)) {
+			$this->error = $langs->trans('WeatherMeteohubError', $station['code']);
+			return -1;
+		}
+		$lat = (float) $m[2];
+		$lon = (float) $m[3];
+		// From the day before the last day loaded (late data), at most the days of the open service
+		$from = $now - self::METEOHUB_OPEN_DAYS * 86400;
+		if ($station['data_to'] !== '') {
+			$from = max($from, (int) dol_stringtotime($station['data_to'].' 00:00:00', 1) - 86400);
+		}
+		$from = (int) (floor($from / 3600) * 3600);
+		// Products of the station, by calls of some days (the minute after the end of a call starts the next one).
+		// A small box around the station: the parameters lat and lon do not filter in every network.
+		$box = array('lonmin' => sprintf('%.5F', $lon - 0.0005), 'latmin' => sprintf('%.5F', $lat - 0.0005), 'lonmax' => sprintf('%.5F', $lon + 0.0005), 'latmax' => sprintf('%.5F', $lat + 0.0005));
+		$prods = array();
+		for ($start = $from; $start < $now; $start += self::METEOHUB_DAYS_PER_CALL * 86400) {
+			$end = min($now, $start + self::METEOHUB_DAYS_PER_CALL * 86400 - 60);
+			$data = $this->meteohubCall('observations', array('networks' => $m[1], 'q' => self::meteohubQuery($start, $end)) + $box);
+			if ($data === false) {
+				$this->observationError($station, $this->error);
+				return -1;
+			}
+			foreach ((is_array($data) && isset($data['data']) && is_array($data['data']) ? $data['data'] : array()) as $candidate) {
+				$stat = $candidate['stat'] ?? array();
+				if (isset($stat['lat'], $stat['lon']) && abs((float) $stat['lat'] - $lat) < 0.00002 && abs((float) $stat['lon'] - $lon) < 0.00002) {
+					foreach ((is_array($candidate['prod'] ?? null) ? $candidate['prod'] : array()) as $prod) {
+						$prods[] = $prod;
+					}
+					break;
+				}
+			}
+		}
+
+		// Values by hour (end of the hour)
+		$fields = array('B12101' => 'temp', 'B12103' => 'dewpoint', 'B13003' => 'rh', 'B11002' => 'wind_speed', 'B11001' => 'wind_dir', 'B10004' => 'pressure');
+		$hours = array();
+		$precipstep = 0;
+		foreach ($prods as $prod) {
+			$var = (string) ($prod['var'] ?? '');
+			if ($var === 'B13011') {
+				// Precipitation: the product with the shortest accumulation (5 minutes, 30 minutes, 1 hour...)
+				$step = self::meteohubStep($prod);
+				if ($step > 0 && $step <= 3600 && 3600 % $step == 0 && ($precipstep == 0 || $step < $precipstep)) {
+					$precipstep = $step;
+				}
+				continue;
+			}
+			if (!isset($fields[$var]) || !is_array($prod['val'] ?? null)) {
+				continue;
+			}
+			foreach ($prod['val'] as $v) {
+				$time = self::meteohubTime((string) ($v['ref'] ?? ''));
+				if ($time === null || !isset($v['val']) || !is_numeric($v['val']) || (isset($v['rel']) && (int) $v['rel'] === 0)) {
+					continue;
+				}
+				$value = (float) $v['val'];
+				if ($fields[$var] == 'temp' || $fields[$var] == 'dewpoint') {
+					$value -= 273.15;		// K -> degrees C
+				} elseif ($fields[$var] == 'pressure') {
+					$value /= 1000;			// Pa -> kPa
+				}
+				$hours[(int) (ceil($time / 3600) * 3600)][$fields[$var]][] = $value;
+			}
+		}
+		foreach ($prods as $prod) {
+			if ($precipstep == 0 || ($prod['var'] ?? '') !== 'B13011' || self::meteohubStep($prod) != $precipstep || !is_array($prod['val'] ?? null)) {
+				continue;
+			}
+			foreach ($prod['val'] as $v) {
+				$time = self::meteohubTime((string) ($v['ref'] ?? ''));
+				if ($time !== null && isset($v['val']) && is_numeric($v['val']) && !(isset($v['rel']) && (int) $v['rel'] === 0)) {
+					$hours[(int) (ceil($time / 3600) * 3600)]['precip'][] = max(0.0, (float) $v['val']);	// kg/m2 = mm
+				}
+			}
+		}
+
+		// Lines of the complete hours after the start
+		$rows = array();
+		foreach ($hours as $time => $h) {
+			if ($time <= $from || $time > $now) {
+				continue;
+			}
+			$mean = static function (string $f) use ($h): ?float {
+				return (empty($h[$f]) ? null : array_sum($h[$f]) / count($h[$f]));
+			};
+			$dir = null;
+			if (!empty($h['wind_dir'])) {
+				$x = 0.0;
+				$y = 0.0;
+				foreach ($h['wind_dir'] as $deg) {
+					$x += cos(deg2rad($deg));
+					$y += sin(deg2rad($deg));
+				}
+				$dir = fmod(rad2deg(atan2($y, $x)) + 360, 360);
+			}
+			$precip = null;
+			if (!empty($h['precip']) && count($h['precip']) >= 0.8 * 3600 / $precipstep) {
+				$precip = array_sum($h['precip']);
+			}
+			$row = array('temp' => $mean('temp'), 'dewpoint' => $mean('dewpoint'), 'rh' => $mean('rh'), 'precip' => $precip,
+				'wind_speed' => $mean('wind_speed'), 'wind_dir' => $dir, 'pressure' => $mean('pressure'));
+			if ($row['rh'] === null && $row['temp'] !== null && $row['dewpoint'] !== null) {
+				$row['rh'] = self::relativeHumidity($row['temp'], $row['dewpoint']);
+			}
+			if (count(array_filter($row, static function ($value): bool {
+				return $value !== null;
+			}))) {
+				$rows[$time] = $row;
+			}
+		}
+		ksort($rows);
+
+		$this->db->begin();
+		$ok = true;
+		// The hours of the period are replaced only when the service answers with data (an empty answer keeps them)
+		if (count($rows)) {
+			$sql = "DELETE FROM ".$this->db->prefix()."dolifield_weather_hourly WHERE fk_station = ".((int) $station['id'])." AND kind = ".self::KIND_OBSERVED;
+			$sql .= " AND date_utc > '".$this->db->idate($from, 'gmt')."' AND date_utc <= '".$this->db->idate($now, 'gmt')."'";
+			$ok = (bool) $this->db->query($sql);
+		}
+		$values = array();
+		foreach ($rows as $time => $r) {
+			$values[] = "(".((int) $station['id']).", ".self::KIND_OBSERVED.", '".$this->db->idate($time, 'gmt')."', ".self::sqlNum($r['temp']).", ".self::sqlNum($r['dewpoint']).", ".self::sqlNum($r['rh'])
+				.", ".self::sqlNum($r['precip']).", ".self::sqlNum($r['wind_speed']).", ".self::sqlNum($r['wind_dir'], 1).", ".self::sqlNum($r['pressure']).", ".($r['precip'] === null ? 'NULL' : '1').")";
+			if (count($values) >= 500) {
+				$ok = $ok && $this->insertObservedHourly($values);
+				$values = array();
+			}
+		}
+		if (count($values)) {
+			$ok = $ok && $this->insertObservedHourly($values);
+		}
+		$days = array();
+		if ($ok && count($rows)) {
+			$days = $this->aggregateObservedDays((int) $station['id'], gmdate('Y-m-d', $from), gmdate('Y-m-d', $now - 1));
+			$ok = ($days !== false);
+		}
+		if (!$ok) {
+			$this->error = ($this->error !== '' ? $this->error : $this->db->lasterror());
+			$this->db->rollback();
+			$this->observationError($station, $this->error);
+			return -1;
+		}
+		$values = array('date_last_request' => $this->db->idate($now), 'nb_errors' => 0, 'last_error' => null);
+		if (count($days)) {
+			$first = min($days);
+			$last = max($days);
+			$values['data_from'] = ($station['data_from'] !== '' && $station['data_from'] < $first ? $station['data_from'] : $first);
+			$values['data_to'] = ($station['data_to'] !== '' && $station['data_to'] > $last ? $station['data_to'] : $last);
+			$values['date_last_load'] = $this->db->idate($now);
+			$values['history_status'] = self::HISTORY_LOADED;
+		}
+		if (!$this->updateStation((int) $station['id'], $values)) {
+			$this->db->rollback();
+			return -1;
+		}
+		$this->db->commit();
+		return count($rows);
+	}
+
+	/**
+	 * Insert hourly observed lines
+	 *
+	 * @param	string[]	$values		Lines
+	 * @return	bool
+	 */
+	private function insertObservedHourly(array $values): bool
+	{
+		$sql = "INSERT INTO ".$this->db->prefix()."dolifield_weather_hourly (fk_station, kind, date_utc, temp, dewpoint, rh, precip,";
+		$sql .= " wind_speed, wind_dir, pressure, precip_hours) VALUES ".implode(', ', $values);
+		return (bool) $this->db->query($sql);
+	}
+
+	/**
+	 * Daily observed values of some days, from the hourly values (UTC day: the hours that end after midnight and up
+	 * to the next midnight)
+	 *
+	 * @param	int		$stationid	Id of the point
+	 * @param	string	$from		First day (YYYY-MM-DD)
+	 * @param	string	$to			Last day (YYYY-MM-DD)
+	 * @return	string[]|false		Days with values, false if error
+	 */
+	private function aggregateObservedDays(int $stationid, string $from, string $to)
+	{
+		$start = (int) dol_stringtotime($from.' 00:00:00', 1);
+		$end = (int) dol_stringtotime($to.' 00:00:00', 1) + 86400;
+		$sql = "SELECT date_utc, temp, dewpoint, rh, precip, wind_speed, pressure FROM ".$this->db->prefix()."dolifield_weather_hourly";
+		$sql .= " WHERE fk_station = ".((int) $stationid)." AND kind = ".self::KIND_OBSERVED;
+		$sql .= " AND date_utc > '".$this->db->idate($start, 'gmt')."' AND date_utc <= '".$this->db->idate($end, 'gmt')."'";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		$days = array();
+		while ($obj = $this->db->fetch_object($resql)) {
+			$day = gmdate('Y-m-d', (int) $this->db->jdate($obj->date_utc, true) - 3600);
+			foreach (array('temp', 'dewpoint', 'rh', 'precip', 'wind_speed', 'pressure') as $f) {
+				if ($obj->$f !== null) {
+					$days[$day][$f][] = (float) $obj->$f;
+				}
+			}
+			$days[$day]['hours'] = ($days[$day]['hours'] ?? 0) + 1;
+		}
+		$this->db->free($resql);
+
+		$sql = "DELETE FROM ".$this->db->prefix()."dolifield_weather_daily WHERE fk_station = ".((int) $stationid)." AND kind = ".self::KIND_OBSERVED;
+		$sql .= " AND day >= '".$this->db->escape($from)."' AND day <= '".$this->db->escape($to)."'";
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		$values = array();
+		foreach ($days as $day => $d) {
+			$mean = static function (string $f) use ($d): ?float {
+				return (empty($d[$f]) ? null : array_sum($d[$f]) / count($d[$f]));
+			};
+			$values[] = "(".((int) $stationid).", ".self::KIND_OBSERVED.", '".$this->db->escape($day)."', "
+				.self::sqlNum(empty($d['temp']) ? null : min($d['temp'])).", ".self::sqlNum(empty($d['temp']) ? null : max($d['temp'])).", ".self::sqlNum($mean('temp')).", "
+				.self::sqlNum($mean('dewpoint')).", ".self::sqlNum(empty($d['rh']) ? null : min($d['rh'])).", ".self::sqlNum(empty($d['rh']) ? null : max($d['rh'])).", ".self::sqlNum($mean('rh')).", "
+				.self::sqlNum(empty($d['precip']) ? null : array_sum($d['precip'])).", ".self::sqlNum($mean('wind_speed')).", ".self::sqlNum(empty($d['wind_speed']) ? null : max($d['wind_speed'])).", "
+				."NULL, NULL, ".self::sqlNum($mean('pressure')).", ".((int) $d['hours']).")";
+		}
+		if (count($values) && !$this->insertDaily($values)) {
+			$this->error = $this->db->lasterror();
+			return false;
+		}
+		return array_keys($days);
+	}
+
+	/**
+	 * Save an error of the observations on a station
+	 *
+	 * @param	array<string,mixed>	$station	Weather point
+	 * @param	string				$message	Error
+	 * @return	void
+	 */
+	private function observationError(array $station, string $message): void
+	{
+		$this->updateStation((int) $station['id'], array('date_last_request' => $this->db->idate(dol_now()),
+			'nb_errors' => $station['nb_errors'] + 1, 'last_error' => dol_trunc($message, 1000)));
+	}
+
+	/**
+	 * Scheduled job: stations of MeteoHub near the plots, and their last observations (each station every hour)
+	 *
+	 * @return	int		0 if OK, <>0 if error (message in $this->error and $this->output)
+	 */
+	public function cronObserved(): int
+	{
+		global $langs;
+
+		$langs->loadLangs(array('errors', 'dolifield@dolifield'));
+		$this->output = '';
+		$this->error = '';
+		$lines = array();
+		$nberror = 0;
+
+		if ($this->syncPlots() < 0) {
+			$this->output = $this->error;
+			return 1;
+		}
+		$nb = $this->syncObservedStations();
+		if ($nb == -1) {
+			$nberror++;
+			$lines[] = $langs->trans('WeatherMeteohubSearchError', $this->error);
+		} elseif ($nb >= 0) {
+			$lines[] = $langs->trans('WeatherMeteohubSearched', $nb);
+		}
+		if (!self::meteohubEnabled()) {
+			$this->output = $langs->trans('WeatherMeteohubDisabled');
+			return 0;
+		}
+		$stations = $this->getStations(true);
+		if ($stations === false) {
+			$this->output = $this->error;
+			return 1;
+		}
+		$now = dol_now();
+		$nbstations = 0;
+		foreach ($stations as $station) {
+			if ($station['source'] != self::SOURCE_METEOHUB) {
+				continue;
+			}
+			$nbstations++;
+			// 10 minutes of margin: the job runs every hour; after errors, wait longer
+			$wait = ($station['nb_errors'] > 0 ? min(24, 3 * $station['nb_errors']) * 3600 : self::OBSERVED_EVERY_HOURS * 3600 - 600);
+			if ($station['date_last_request'] > $now - $wait) {
+				continue;
+			}
+			$nbhours = $this->updateObservations($station);
+			if ($nbhours < 0) {
+				$nberror++;
+				$lines[] = $station['label'].': '.$this->error;
+			} else {
+				$lines[] = $station['label'].': '.$langs->trans('WeatherObservedLoaded', $nbhours);
+			}
+		}
+		$this->output = $langs->trans('WeatherStations', $nbstations).(count($lines) ? "\n".implode("\n", $lines) : '');
+		if ($nberror) {
+			$this->error = $this->output;
+		}
+		return ($nberror ? 1 : 0);
+	}
+
+
+	/*
 	 * Forecasts of MET Norway
 	 */
 
@@ -1608,6 +2318,10 @@ class DoliFieldWeather
 			if ($nbcalls >= self::MAX_FORECASTS_PER_RUN) {
 				break;
 			}
+			// The stations of MeteoHub only measure: the forecast is the one of the grid point
+			if ($station['source'] != self::SOURCE_ERA5LAND) {
+				continue;
+			}
 			// 10 minutes of margin: the job runs every hour
 			if ($station['forecast_expires'] > $now || $station['date_last_forecast'] > $now - self::FORECAST_EVERY_HOURS * 3600 + 600) {
 				continue;
@@ -1713,15 +2427,25 @@ class DoliFieldWeather
 		if (!count($points) || $from <= 0) {
 			return null;
 		}
+		// Grid point (reanalysis, forecast) and station of MeteoHub (measured values), if any
 		$station = $points[0];
+		$observed = null;
+		foreach ($points as $point) {
+			if ($point['source'] == self::SOURCE_METEOHUB && $observed === null) {
+				$observed = $point;
+			}
+		}
 		$afterhours = ($afterhours === null ? self::thresholds()['rainhours'] : max(0, $afterhours));
 		$h0 = (int) (floor($from / 3600) * 3600);
 		$h1 = max($h0 + 3600, (int) (ceil(max($from, $to) / 3600) * 3600));
 		$end = $h1 + $afterhours * 3600;
 		// The forecasts at 6 hours end up to 5 hours after the end of the hours after
 		$hours = $this->getBestHours((int) $station['id'], $h0, $end + 5 * 3600);
+		if ($observed !== null && (int) $observed['id'] != (int) $station['id']) {
+			$hours = self::mergeObserved($hours, $this->getBestHours((int) $observed['id'], $h0, $end + 5 * 3600));
+		}
 
-		$c = array('station' => $station, 'from' => $h0, 'to' => $h1, 'after_hours' => $afterhours,
+		$c = array('station' => $station, 'observed_station' => $observed, 'from' => $h0, 'to' => $h1, 'after_hours' => $afterhours,
 			'temp_min' => null, 'temp_max' => null, 'temp_mean' => null, 'rh_mean' => null, 'wind_mean' => null, 'wind_max' => null,
 			'precip' => null, 'precip_after' => null, 'kinds' => array(), 'run' => 0, 'nb_hours' => 0);
 		$t = array();
@@ -1796,6 +2520,40 @@ class DoliFieldWeather
 	}
 
 	/**
+	 * Hours of a grid point with the values measured by a station: a measured temperature replaces the hour, the
+	 * values the station does not measure stay those of the grid point
+	 *
+	 * @param	array<int,array<string,mixed>>	$hours		Hours of the grid point (getBestHours())
+	 * @param	array<int,array<string,mixed>>	$measured	Hours of the station (getBestHours())
+	 * @return	array<int,array<string,mixed>>				By hour
+	 */
+	public static function mergeObserved(array $hours, array $measured): array
+	{
+		foreach ($measured as $time => $m) {
+			if ($m['kind'] != self::KIND_OBSERVED || $m['temp'] === null) {
+				continue;
+			}
+			$grid = $hours[$time] ?? null;
+			if ($grid !== null) {
+				foreach (array('rh', 'wind', 'dir') as $f) {
+					if ($m[$f] === null) {
+						$m[$f] = $grid[$f];
+					}
+				}
+				if ($m['precip'] === null) {
+					$m['precip'] = $grid['precip'];
+					$m['precip_hours'] = $grid['precip_hours'];
+				}
+				$m['cloud'] = $grid['cloud'];
+				$m['symbol'] = $grid['symbol'];
+			}
+			$hours[$time] = $m;
+		}
+		ksort($hours);
+		return $hours;
+	}
+
+	/**
 	 * Number in the format of the user, with at most the decimals given (no trailing zeros)
 	 *
 	 * @param	?float	$value		Value
@@ -1857,7 +2615,8 @@ class DoliFieldWeather
 			$source = $langs->transnoentities('WeatherCondSourceReanalysis');
 			$short = $langs->transnoentities('WeatherCondSourceReanalysisShort');
 		}
-		$long = $text.'. '.$langs->transnoentities('WeatherCondSource', $source, $c['station']['label']);
+		$point = (($kind == self::KIND_OBSERVED && !empty($c['observed_station'])) ? $c['observed_station']['label'] : $c['station']['label']);
+		$long = $text.'. '.$langs->transnoentities('WeatherCondSource', $source, $point);
 		if (dol_strlen($long) <= $maxlength) {
 			return $long;
 		}
@@ -2129,13 +2888,14 @@ class DoliFieldWeather
 	 *
 	 * @param	int		$stationid	Id of the point
 	 * @param	int		$nb			Number of days
+	 * @param	int		$kind		Kind of values (reanalysis, observed)
 	 * @return	array<int,array<string,mixed>>	Days, most recent first
 	 */
-	public function getLastDays(int $stationid, int $nb = 14): array
+	public function getLastDays(int $stationid, int $nb = 14, int $kind = self::KIND_REANALYSIS): array
 	{
-		$sql = "SELECT day, tmin, tmax, tmean, rh_mean, precip, wind_mean, wind_max, radiation, soil_water";
+		$sql = "SELECT day, tmin, tmax, tmean, rh_mean, precip, wind_mean, wind_max, radiation, soil_water, nb_hours";
 		$sql .= " FROM ".$this->db->prefix()."dolifield_weather_daily";
-		$sql .= " WHERE fk_station = ".((int) $stationid)." AND kind = ".self::KIND_REANALYSIS;
+		$sql .= " WHERE fk_station = ".((int) $stationid)." AND kind = ".((int) $kind);
 		$sql .= $this->db->order('day', 'DESC').$this->db->plimit($nb);
 		$resql = $this->db->query($sql);
 		$result = array();

@@ -148,6 +148,18 @@ $item->nameText = $langs->transnoentities('WeatherContact');
 $item->helpText = $langs->transnoentities('WeatherContactHelp');
 $item->cssClass = 'minwidth300';
 
+// Measured values: stations of ItaliaMeteo MeteoHub (open data, no account)
+$formSetup->newItem('WeatherMeteohub')->setAsTitle();
+$item = $formSetup->newItem('DOLIFIELD_METEOHUB_ENABLED');
+$item->nameText = $langs->transnoentities('WeatherMeteohubEnabled');
+$item->helpText = $langs->transnoentities('WeatherMeteohubEnabledHelp');
+$item->setAsYesNo();
+$item = $formSetup->newItem('DOLIFIELD_METEOHUB_MAX_KM');
+$item->nameText = $langs->transnoentities('WeatherMeteohubMaxKm');
+$item->helpText = $langs->transnoentities('WeatherMeteohubMaxKmHelp');
+$item->defaultFieldValue = '15';
+$item->cssClass = 'maxwidth75';
+
 // Thresholds of the warnings on the treatments and of the windows suited to the treatments
 $formSetup->newItem('WeatherThresholds')->setAsTitle();
 $item = $formSetup->newItem('DOLIFIELD_WEATHER_WIND_MAX');
@@ -187,8 +199,8 @@ if ($action == 'update') {
 	if (GETPOSTISSET('DOLIFIELD_WEATHER_HOURLY_MONTHS')) {
 		dolibarr_set_const($db, 'DOLIFIELD_WEATHER_HOURLY_MONTHS', max(0, GETPOSTINT('DOLIFIELD_WEATHER_HOURLY_MONTHS')), 'chaine', 0, '', $conf->entity);
 	}
-	// Thresholds: positive numbers, decimal comma accepted
-	foreach (array('DOLIFIELD_WEATHER_WIND_MAX' => array(0.5, 30, '5'), 'DOLIFIELD_WEATHER_RAIN_MM' => array(0.1, 100, '1'), 'DOLIFIELD_WEATHER_TEMP_MAX' => array(10, 50, '30')) as $name => $range) {
+	// Thresholds and distance: positive numbers, decimal comma accepted
+	foreach (array('DOLIFIELD_METEOHUB_MAX_KM' => array(1, 50, '15'), 'DOLIFIELD_WEATHER_WIND_MAX' => array(0.5, 30, '5'), 'DOLIFIELD_WEATHER_RAIN_MM' => array(0.1, 100, '1'), 'DOLIFIELD_WEATHER_TEMP_MAX' => array(10, 50, '30')) as $name => $range) {
 		if (GETPOSTISSET($name)) {
 			$value = str_replace(',', '.', trim(GETPOST($name, 'alphanohtml')));
 			$value = (is_numeric($value) && (float) $value >= $range[0] && (float) $value <= $range[1] ? (string) (float) $value : $range[2]);

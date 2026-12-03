@@ -98,7 +98,7 @@ class box_dolifield_weather extends ModeleBoxes
 		$now = dol_now();
 		$i = 0;
 		foreach (($stations ?: array()) as $station) {
-			if (!isset($plots[$station['id']]) || $i >= $max) {
+			if (!isset($plots[$station['id']]) || $i >= $max || $station['source'] != DoliFieldWeather::SOURCE_ERA5LAND) {
 				continue;
 			}
 			$hours = $weather->getBestHours($station['id'], (int) (ceil($now / 3600) * 3600), $now + 48 * 3600);

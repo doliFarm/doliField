@@ -75,7 +75,14 @@ $weather = new DoliFieldWeather($db);
 if ($action == 'runnow' && $permissiontowrite) {
 	@set_time_limit(900);
 	$result = $weather->cronUpdate();
-	setEventMessages(dol_nl2br(dol_escape_htmltag($weather->output)), null, ($result == 0 ? 'mesgs' : 'errors'));
+	$output = $weather->output;
+	// Stations of MeteoHub: search now and last observations
+	if (DoliFieldWeather::meteohubEnabled()) {
+		$weather->syncObservedStations(true);
+		$result += $weather->cronObserved();
+		$output .= "\n".$weather->output;
+	}
+	setEventMessages(dol_nl2br(dol_escape_htmltag($output)), null, ($result == 0 ? 'mesgs' : 'errors'));
 	header('Location: '.$_SERVER['PHP_SELF']);
 	exit;
 }
@@ -162,7 +169,7 @@ foreach ($stations as $station) {
 	if (!$station['status']) {
 		print ' <span class="opacitymedium">'.$langs->trans('WeatherPointUnused').'</span>';
 	}
-	if ($station['history_status'] == DoliFieldWeather::HISTORY_ERROR && $station['last_error'] !== '') {
+	if (($station['history_status'] == DoliFieldWeather::HISTORY_ERROR || ($station['source'] == DoliFieldWeather::SOURCE_METEOHUB && $station['nb_errors'] > 0)) && $station['last_error'] !== '') {
 		print '<br><span class="error small">'.dol_escape_htmltag($station['last_error']).'</span>';
 	}
 	print '</td>';
@@ -171,7 +178,12 @@ foreach ($stations as $station) {
 print '</table>';
 print '</div>';
 
-print '<br><div class="opacitymedium small">'.$langs->trans('WeatherAttributionEra5').'</div>';
+print '<br><div class="opacitymedium small">'.$langs->trans('WeatherAttributionEra5');
+$networks = DoliFieldWeather::meteohubAttributions();
+if (count($networks)) {
+	print '<br>'.$langs->trans('WeatherAttributionMeteohub', dol_escape_htmltag(implode('; ', $networks)));
+}
+print '</div>';
 
 llxFooter();
 $db->close();
