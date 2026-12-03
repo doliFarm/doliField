@@ -148,10 +148,10 @@ $item->nameText = $langs->transnoentities('WeatherContact');
 $item->helpText = $langs->transnoentities('WeatherContactHelp');
 $item->cssClass = 'minwidth300';
 
-// Days of forecast in the box of the farm dossier of doliFarm
-$item = $formSetup->newItem('DOLIFIELD_FARM_WEATHER_DAYS');
-$item->nameText = $langs->transnoentities('WeatherFarmDays');
-$item->helpText = $langs->transnoentities('WeatherFarmDaysHelp');
+// Days of forecast in the weather boxes of the plots (field notebook, production plan, plot)
+$item = $formSetup->newItem('DOLIFIELD_WEATHER_BOX_DAYS');
+$item->nameText = $langs->transnoentities('WeatherBoxDays');
+$item->helpText = $langs->transnoentities('WeatherBoxDaysHelp');
 $item->defaultFieldValue = '3';
 $item->cssClass = 'maxwidth75';
 
@@ -214,9 +214,9 @@ if ($action == 'update') {
 			dolibarr_set_const($db, $name, $value, 'chaine', 0, '', $conf->entity);
 		}
 	}
-	if (GETPOSTISSET('DOLIFIELD_FARM_WEATHER_DAYS')) {
-		$days = GETPOSTINT('DOLIFIELD_FARM_WEATHER_DAYS');
-		dolibarr_set_const($db, 'DOLIFIELD_FARM_WEATHER_DAYS', ($days >= 1 && $days <= 9 ? $days : 3), 'chaine', 0, '', $conf->entity);
+	if (GETPOSTISSET('DOLIFIELD_WEATHER_BOX_DAYS')) {
+		$days = GETPOSTINT('DOLIFIELD_WEATHER_BOX_DAYS');
+		dolibarr_set_const($db, 'DOLIFIELD_WEATHER_BOX_DAYS', ($days >= 1 && $days <= 9 ? $days : 3), 'chaine', 0, '', $conf->entity);
 	}
 	if (GETPOSTISSET('DOLIFIELD_WEATHER_RAIN_HOURS')) {
 		$hours = GETPOSTINT('DOLIFIELD_WEATHER_RAIN_HOURS');
