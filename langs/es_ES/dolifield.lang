@@ -1,0 +1,247 @@
+# Copyright (C) 2026 Luigi Grillo - doliFarm.com <info@dolifarm.com>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+
+#
+# Generic
+#
+ModuleDoliFieldName = doliField
+ModuleDoliFieldDesc = Sensores y meteorología de la suite doliFarm: sensores, meteorología, satélite y cámaras, vinculados a parcelas, edificios y silos (en desarrollo)
+DoliFieldTopMenu = Sensores y meteorología
+Permission50003001 = Consultar sensores y meteorología
+
+#
+# Admin page
+#
+DoliFieldSetup = Configuración de doliField
+Settings = Ajustes
+DoliFieldSetupPage = Meteorología de las parcelas; las opciones de los sensores y de los datos satelitales llegarán más adelante.
+About = Información
+DoliFieldAbout = Información sobre doliField
+
+#
+# Area page
+#
+DoliFieldArea = Sensores y meteorología
+DoliFieldInDevelopment = Módulo en desarrollo
+DoliFieldInDevelopmentHelp = Esta página muestra valores de ejemplo: todavía no hay ningún sensor, estación meteorológica ni servicio satelital conectado.
+DoliFieldDemoData = Datos de ejemplo
+DoliFieldDemoLiveTitle = Estado de los sensores
+DoliFieldDemoHistoryTitle = Mediciones del día
+DoliFieldDemoLastTitle = Últimos datos recibidos del campo
+DoliFieldDemoTime = Hora de recepción
+DoliFieldDemoNode = Nodo
+DoliFieldDemoSoilMoisture = Humedad del suelo
+DoliFieldDemoGreenhouseTemp = Temperatura del invernadero
+DoliFieldDemoSiloLevel = Nivel del silo
+DoliFieldDemoStateOk = Normal
+DoliFieldDemoStateWarn = Umbral crítico
+DoliFieldDemoStateFilling = Llenándose
+
+#
+# Menus
+#
+WaterManagement = Gestión del agua
+ProductionManagement = Sensores de producción
+SoilManagement = Gestión del suelo
+SolarEnergy = Gestión de la energía
+Satellite = Satélite
+Weather = Meteorología
+VideoCam = Cámaras
+
+#
+# Weather
+#
+Permission50003002 = Gestionar los puntos meteorológicos y sus actualizaciones
+DolifieldWeatherJob = Meteorología de las parcelas (Copernicus ERA5-Land)
+WeatherSetup = Meteorología
+WeatherCdsKey = Clave del Climate Data Store (Copernicus)
+WeatherCdsKeyHelp = Personal access token de la cuenta del Climate Data Store de Copernicus (una cuenta para doliFarm). Se encuentra en el perfil de la cuenta; se verifica antes de guardarla y se conserva cifrada.
+WeatherCdsKeyIsSet = Clave ya configurada: dejar vacío para mantenerla
+WeatherCdsKeyRemove = Eliminar la clave
+WeatherCdsKeySet = Clave configurada
+WeatherCdsKeyNotSet = Clave no configurada
+WeatherCdsKeyRemoved = Clave del Climate Data Store eliminada
+WeatherCdsKeySaved = Clave del Climate Data Store verificada y guardada
+WeatherCdsKeyMissing = Falta la clave del Climate Data Store de Copernicus: la meteorología no se actualiza. Avisar al administrador.
+WeatherCdsKeyMissingAdmin = Falta la clave del Climate Data Store de Copernicus: la meteorología no se actualiza. Configurarla en la configuración de doliField.
+WeatherCdsKeyRefused = El Climate Data Store rechaza la clave
+WeatherCdsLicenceMissing = La clave es válida pero la cuenta todavía no ha aceptado la licencia CC-BY del conjunto de datos ERA5-Land: aceptarla una vez en la página del conjunto de datos, pestaña Download, al final
+WeatherCdsError = Error del Climate Data Store: %s
+WeatherCdsHowTo = El histórico meteorológico procede de Copernicus ERA5-Land (desde 1950, cuadrícula de unos 9 km, licencia CC BY 4.0). Se necesita una cuenta gratuita del Climate Data Store: copiar el personal access token del perfil en el campo de arriba y aceptar una vez la licencia CC-BY en la <a href="%s" target="_blank" rel="noopener">página del conjunto de datos</a> (pestaña Download).
+WeatherCdsCheck = Verificar clave y licencia
+WeatherCdsCheckOk = Clave válida y licencia del conjunto de datos aceptada
+WeatherStartYear = Inicio del histórico (año)
+WeatherStartYearHelp = Primer año descargado para cada punto meteorológico nuevo. 1991 permite comparar con las medias climáticas 1991-2020; el conjunto de datos empieza en 1950.
+WeatherHourlyMonths = Datos horarios en la base de datos (meses)
+WeatherHourlyMonthsHelp = Meses de datos horarios del reanálisis guardados en la base de datos; los datos diarios se guardan siempre y los archivos descargados permanecen en los documentos. 0 = guardar todos los datos horarios.
+WeatherPointsList = Puntos meteorológicos
+WeatherPointsHelp = Cada parcela con coordenadas se vincula al punto de la cuadrícula ERA5-Land más cercano; las parcelas cercanas comparten el mismo punto. Los datos se actualizan cada día y llegan con aproximadamente una semana de retraso.
+WeatherPointsHelpAdmin = Cada parcela con coordenadas se vincula al punto de la cuadrícula ERA5-Land más cercano; las parcelas cercanas comparten el mismo punto. La tarea programada "Meteorología de las parcelas" descarga el histórico de cada punto nuevo y cada día los últimos días (los datos llegan con aproximadamente una semana de retraso).
+WeatherSyncPlots = Vincular las parcelas
+WeatherRunNow = Actualizar ahora
+WeatherPlotsLinked = Parcelas vinculadas a un punto nuevo: %s
+WeatherNoPoints = Ningún punto meteorológico: se necesitan parcelas con latitud y longitud
+WeatherPoint = Punto meteorológico
+WeatherSource = Fuente
+WeatherSource_era5land = Copernicus ERA5-Land (reanálisis)
+WeatherSource_meteohub = Estación ItaliaMeteo MeteoHub (medido)
+WeatherLatitude = Latitud
+WeatherLongitude = Longitud
+WeatherPlots = Parcelas
+WeatherDataFrom = Datos desde
+WeatherDataTo = Datos hasta
+WeatherLastLoad = Última carga
+WeatherPointUnused = (ninguna parcela)
+WeatherHistoryTodo = Por descargar
+WeatherHistoryRequested = Solicitud en curso
+WeatherHistoryLoaded = Cargado
+WeatherHistoryError = Error
+WeatherPoints = Puntos meteorológicos activos: %s
+WeatherJobSent = solicitud enviada (%s - %s)
+WeatherJobWaiting = solicitud en espera (%s)
+WeatherJobFailed = solicitud fallida (%s)
+WeatherDaysLoaded = %s días cargados (%s - %s)
+WeatherHourlyPurged = Filas horarias fuera del periodo conservado eliminadas: %s
+WeatherFileUnreadable = Archivo descargado no legible: %s
+WeatherFileEmpty = El archivo descargado no contiene datos
+WeatherCsvUnknown = Formato del archivo no reconocido (columnas: %s)
+WeatherCsvNotAligned = Los archivos de la descarga tienen horas diferentes (%s)
+WeatherAttributionEra5 = Datos: Copernicus Climate Change Service (C3S), ERA5-Land, licencia CC BY 4.0; medias y sumas calculadas por doliField. Generated using Copernicus Climate Change Service information.
+WeatherDaysUtc = Días en hora UTC.
+WeatherPlotNoCoords = La parcela no tiene latitud ni longitud: introducirlas en la ficha para tener la meteorología.
+WeatherPlotNoPoint = La parcela todavía no está vinculada a un punto meteorológico: se hará en la próxima ejecución de la tarea programada.
+WeatherDistance = %s km de la parcela
+WeatherDataPeriod = Datos disponibles
+WeatherPrecipTitle = Lluvias hasta el %s
+WeatherPrecip = Lluvia
+WeatherNormal = Media %s-%s
+WeatherNormalShort = Media
+WeatherDifference = Diferencia
+WeatherLastDays = Últimos %s días
+WeatherLastDaysTitle = Últimos días
+WeatherTmin = T mínima
+WeatherTmax = T máxima
+WeatherTminMean = Media de las mínimas
+WeatherTmaxMean = Media de las máximas
+WeatherRh = Humedad relativa
+WeatherWind = Viento medio
+WeatherRadiation = Radiación
+WeatherSoilWater = Agua en el suelo (0-7 cm)
+WeatherMonthsTitle = Últimos 12 meses
+WeatherPartialMonth = %s días
+WeatherYearsTitle = Años
+WeatherPartialYear = año incompleto: %s días
+
+#
+# Weather: forecasts (MET Norway) and conditions of the treatments
+#
+DolifieldForecastJob = Previsiones meteorológicas de las parcelas (MET Norway)
+WeatherMetnoError = Error de MET Norway: %s
+WeatherForecastLoaded = previsión cargada (%s horas)
+WeatherForecastNotModified = previsión sin cambios
+WeatherForecastNotYet = MET Norway pide no solicitar la previsión antes de las %s
+WeatherForecast = Previsiones
+WeatherForecastRun = MET Norway, previsión del %s
+WeatherForecastTodo = Todavía no descargadas: lo hace la tarea programada "Previsiones meteorológicas de las parcelas"
+WeatherForecastUpdate = Actualizar las previsiones
+WeatherNext48h = Próximas 48 horas
+WeatherTemp = Temperatura
+WeatherWindSpeed = Viento
+WeatherPrecip3h = Lluvia en 3 horas
+WeatherWindows = Ventanas adecuadas para los tratamientos
+WeatherNoWindow = ninguna en las próximas 48 horas
+WeatherNoWindowShort = Ninguna ventana
+WeatherReasonWind = viento
+WeatherReasonRain = lluvia
+WeatherReasonHeat = calor
+WeatherWindowRule = viento hasta %s m/s, temperatura hasta %s °C, en las %s horas siguientes menos de %s mm de lluvia
+WeatherWindowHelp = Primera ventana de al menos 2 horas con viento y temperatura dentro de los umbrales y sin lluvia en las horas siguientes
+WeatherWindowHelpAdmin = Primera ventana de al menos 2 horas con viento y temperatura dentro de los umbrales y sin lluvia en las horas siguientes (umbrales en la configuración de doliField)
+WeatherNextDays = Próximos días
+WeatherNextDaysHelp = Mínimas y máximas a partir de los pasos de la previsión (cada hora en los primeros días, después cada 6 horas): más allá de los primeros días los extremos pueden ser más amplios.
+WeatherWindMaxShort = Viento máximo
+WeatherAttributionMetno = Previsiones: MET Norway (Instituto meteorológico noruego), licencia CC BY 4.0.
+WeatherNoForecast = ninguna previsión
+WeatherFrost = Helada
+WeatherContact = Contacto para MET Norway
+WeatherContactHelp = Dirección de correo electrónico o sitio web de quien gestiona esta instancia, enviado a MET Norway en el User-Agent como piden sus condiciones de uso. Vacío = solo el sitio de doliFarm.
+WeatherThresholds = Umbrales para los tratamientos
+WeatherWindMax = Viento máximo (m/s)
+WeatherWindMaxHelp = Por encima de esta velocidad del viento el tratamiento tiene un aviso (riesgo de deriva) y la hora no es adecuada para tratar. Por defecto 5 m/s; comprobar la etiqueta del producto.
+WeatherRainMm = Lluvia (mm)
+WeatherRainMmHelp = Lluvia, durante el tratamiento y en las horas siguientes, por encima de la cual el tratamiento tiene un aviso (lavado). Por defecto 1 mm.
+WeatherRainHours = Horas después del tratamiento
+WeatherRainHoursHelp = Horas después del final del tratamiento en las que se tiene en cuenta la lluvia, también en el texto copiado en el registro. Por defecto 6.
+WeatherTempMax = Temperatura máxima (°C)
+WeatherTempMaxHelp = Por encima de esta temperatura el tratamiento tiene un aviso (evaporación, fitotoxicidad). Por defecto 30 °C.
+WeatherCondTemp = T %s °C
+WeatherCondRh = HR %s %%
+WeatherCondWind = viento %s m/s (máx. %s)
+WeatherCondPrecip = lluvia %s mm
+WeatherCondPrecipAfter = en las %s horas siguientes %s mm
+WeatherCondSource = Fuente: %s, %s
+WeatherCondSourceForecast = previsión MET Norway del %s
+WeatherCondSourceForecastShort = previsión MET Norway
+WeatherCondSourceObserved = estación
+WeatherCondSourceReanalysis = reanálisis Copernicus ERA5-Land
+WeatherCondSourceReanalysisShort = ERA5-Land
+WeatherWarnWind = Viento hasta %s m/s, por encima del umbral de %s m/s: riesgo de deriva
+WeatherWarnRain = Lluvia de %s mm durante el tratamiento o en las %s horas siguientes: riesgo de lavado
+WeatherWarnTemp = Temperatura hasta %s °C, por encima del umbral de %s °C
+BoxWeather48h = doliField - Meteorología de las próximas 48 horas
+BoxWeather48hTitle = Meteorología de las próximas 48 horas
+BoxWeather48hLegend = Parcelas, T mínima / máxima, lluvia, viento máximo, primera ventana adecuada para los tratamientos.
+
+# Weather: measured values of the stations (ItaliaMeteo MeteoHub, open data)
+DolifieldObservedJob = Datos medidos de las estaciones cercanas a las parcelas (ItaliaMeteo MeteoHub)
+WeatherMeteohub = Datos medidos de las estaciones (ItaliaMeteo MeteoHub)
+WeatherMeteohubEnabled = Usar las estaciones de MeteoHub
+WeatherMeteohubEnabledHelp = Cada parcela se vincula a la estación más cercana que mide temperatura y lluvia (redes regionales, para Sicilia también las estaciones SIAS), del servicio abierto de ItaliaMeteo MeteoHub (licencia CC BY 4.0, sin cuenta). El servicio abierto solo da los últimos días: el histórico medido se construye desde la vinculación, los datos horarios se guardan siempre. Las condiciones de los tratamientos usan los datos medidos cuando existen.
+WeatherMeteohubMaxKm = Distancia máxima de la estación (km)
+WeatherMeteohubMaxKmHelp = Más allá de esta distancia de la parcela la estación no se usa y se mantienen los datos de la cuadrícula ERA5-Land. Por defecto 15 km.
+WeatherMeteohubError = Error de ItaliaMeteo MeteoHub: %s
+WeatherMeteohubSearched = Estaciones buscadas: %s parcelas con una estación
+WeatherMeteohubSearchError = Búsqueda de las estaciones fallida (vinculaciones mantenidas): %s
+WeatherMeteohubDisabled = Estaciones de MeteoHub no usadas (configuración)
+WeatherStations = Estaciones activas: %s
+WeatherObservedLoaded = %s horas cargadas
+WeatherStation = Estación medida
+WeatherNetwork = red %s
+WeatherObservedLast = Última carga: %s
+WeatherObservedTodo = Datos todavía no cargados: lo hace la tarea programada cada hora
+WeatherStationNone = Ninguna estación con temperatura y lluvia a menos de %s km: se usan los datos de la cuadrícula
+WeatherStationDisabled = Estaciones no usadas
+WeatherObservedDaysTitle = Medido por la estación %s
+WeatherObservedDaysHelp = Días en hora UTC; la última columna indica las horas con datos. El histórico medido empieza en la vinculación de la estación.
+WeatherHours = Horas
+WeatherAttributionMeteohub = Datos medidos: ItaliaMeteo MeteoHub (%s), licencia CC BY 4.0.
+WeatherStationNotSearched = Estación todavía no buscada: lo hace la tarea programada "Datos medidos de las estaciones"
+
+# Weather of plots (boxes of the field notebook, of the production plan and of the plot)
+WeatherBoxDetails = Detalles
+WeatherBoxNoPoint = Ningún punto meteorológico: se necesitan la latitud y la longitud de la parcela.
+WeatherBoxNoForecast = Previsiones todavía no descargadas.
+WeatherBoxNow = Ahora
+WeatherBoxPlot = Parcela
+WeatherBoxWindow = Ventana para tratar
+WeatherBoxRh = HR %s %%
+WeatherBoxWind = viento %s m/s
+WeatherBoxRain = lluvia %s mm
+WeatherBoxMeasured = medido en %s a las %s
+WeatherBoxForecastNow = previsión
+WeatherBoxTminTmax = Mín. / máx.
+WeatherBoxDays = Días de previsión en los recuadros meteorológicos
+WeatherBoxDaysHelp = Días de previsión en los recuadros meteorológicos del cuaderno de campo, del plan de producción y de la parcela (de 1 a 9). Por defecto 3.

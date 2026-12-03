@@ -1,5 +1,9 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## Non rilasciata
+
+- Traduzione in spagnolo (`langs/es_ES/dolifield.lang`), con le stesse chiavi dell'italiano. Nessuna riattivazione.
+
 ## 0.4.2 (2026-12-03)
 
 Meteo per appezzamento al posto del meteo dell'azienda (0.4.1). Nessuna riattivazione.
