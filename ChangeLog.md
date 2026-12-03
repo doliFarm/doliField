@@ -1,5 +1,12 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.4.1 (2026-12-03)
+
+Meteo dell'azienda per il fascicolo di doliFarm. Nessuna riattivazione.
+
+- Riquadro del meteo di un'azienda (`dolifieldFarmWeatherBox()`): punto meteo che serve più appezzamenti dell'azienda, adesso (ultima ora misurata dalla stazione di MeteoHub entro 3 ore, altrimenti la previsione), prossimi giorni, prima finestra adatta ai trattamenti, attribuzioni.
+- Configurazione: "Giorni di previsione nel fascicolo" (da 1 a 9, predefinito 3).
+
 ## 0.4.0 (2026-12-03)
 
 Meteo, fase M3: dati misurati delle stazioni di ItaliaMeteo MeteoHub, solo servizio aperto (decisioni del 03/12/2026). Da installare con doliFarm 1.14.0 e doliTrace 1.10.0. **Riattivare doliField** (lavoro pianificato nuovo).

@@ -2347,6 +2347,100 @@ class DoliFieldWeather
 
 
 	/*
+	 * Weather of a farm
+	 */
+
+	/**
+	 * Weather points of a farm: the grid point that serves most of its plots, and the station of MeteoHub most used
+	 * by its plots
+	 *
+	 * @param	int		$socid	Farm (third party)
+	 * @return	array{grid:?array<string,mixed>,observed:?array<string,mixed>,plotid:int,nbplots:int,nbpoints:int,nbpointplots:int}
+	 */
+	public function getFarmPoints(int $socid): array
+	{
+		global $conf;
+
+		$result = array('grid' => null, 'observed' => null, 'plotid' => 0, 'nbplots' => 0, 'nbpoints' => 0, 'nbpointplots' => 0);
+		$sql = "SELECT wp.fk_station, s.source, COUNT(DISTINCT wp.fk_plot) as nb, MIN(wp.fk_plot) as plotid";
+		$sql .= " FROM ".$this->db->prefix()."dolifield_weather_plot as wp";
+		$sql .= " INNER JOIN ".$this->db->prefix()."dolifield_weather_station as s ON s.rowid = wp.fk_station";
+		$sql .= " INNER JOIN ".$this->db->prefix()."dolifarm_plot as pl ON pl.rowid = wp.fk_plot";
+		$sql .= " WHERE wp.entity = ".((int) $conf->entity)." AND pl.fk_soc = ".((int) $socid);
+		$sql .= " GROUP BY wp.fk_station, s.source ORDER BY COUNT(DISTINCT wp.fk_plot) DESC, wp.fk_station";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			$this->error = $this->db->lasterror();
+			return $result;
+		}
+		$best = array();
+		while ($obj = $this->db->fetch_object($resql)) {
+			if (!isset($best[$obj->source])) {
+				$best[$obj->source] = array('id' => (int) $obj->fk_station, 'nb' => (int) $obj->nb, 'plotid' => (int) $obj->plotid);
+			}
+			if ($obj->source == self::SOURCE_ERA5LAND) {
+				$result['nbpoints']++;
+				$result['nbplots'] += (int) $obj->nb;
+			}
+		}
+		$this->db->free($resql);
+		if (!isset($best[self::SOURCE_ERA5LAND])) {
+			return $result;
+		}
+		$stations = $this->getStations();
+		if ($stations === false) {
+			return $result;
+		}
+		$result['grid'] = $stations[$best[self::SOURCE_ERA5LAND]['id']] ?? null;
+		$result['plotid'] = $best[self::SOURCE_ERA5LAND]['plotid'];
+		$result['nbpointplots'] = $best[self::SOURCE_ERA5LAND]['nb'];
+		if (isset($best[self::SOURCE_METEOHUB])) {
+			$result['observed'] = $stations[$best[self::SOURCE_METEOHUB]['id']] ?? null;
+		}
+		return $result;
+	}
+
+	/**
+	 * Weather of now: the last hour measured by the station (at most 3 hours ago), else the forecast of the grid point
+	 * nearest to now
+	 *
+	 * @param	array<string,mixed>		$grid		Grid point
+	 * @param	?array<string,mixed>	$observed	Station of MeteoHub, if any
+	 * @return	?array{time:int,kind:int,temp:?float,rh:?float,wind:?float,precip:?float,symbol:string}	Null if no data
+	 */
+	public function getNowConditions(array $grid, ?array $observed = null): ?array
+	{
+		$now = dol_now();
+		$hour = (int) (floor($now / 3600) * 3600);
+		$forecast = $this->getBestHours((int) $grid['id'], $hour - 3 * 3600, $hour + 3 * 3600);
+		$nearest = null;
+		foreach ($forecast as $time => $h) {
+			if ($h['temp'] !== null && ($nearest === null || abs($time - $now) < abs($nearest[0] - $now))) {
+				$nearest = array($time, $h);
+			}
+		}
+		if ($observed !== null) {
+			$measured = $this->getBestHours((int) $observed['id'], $hour - 3 * 3600, $hour + 3600);
+			krsort($measured);
+			foreach ($measured as $time => $h) {
+				if ($h['kind'] == self::KIND_OBSERVED && $h['temp'] !== null) {
+					$grid = ($nearest !== null ? $nearest[1] : null);
+					return array('time' => $time, 'kind' => self::KIND_OBSERVED, 'temp' => $h['temp'],
+						'rh' => ($h['rh'] ?? ($grid['rh'] ?? null)), 'wind' => ($h['wind'] ?? ($grid['wind'] ?? null)),
+						'precip' => $h['precip'], 'symbol' => (string) ($grid['symbol'] ?? ''));
+				}
+			}
+		}
+		if ($nearest === null) {
+			return null;
+		}
+		$h = $nearest[1];
+		return array('time' => $nearest[0], 'kind' => (int) $h['kind'], 'temp' => $h['temp'], 'rh' => $h['rh'], 'wind' => $h['wind'],
+			'precip' => ($h['precip_hours'] == 1 ? $h['precip'] : null), 'symbol' => (string) $h['symbol']);
+	}
+
+
+	/*
 	 * Conditions of a period (treatments and operations)
 	 */
 

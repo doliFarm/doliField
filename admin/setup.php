@@ -148,6 +148,13 @@ $item->nameText = $langs->transnoentities('WeatherContact');
 $item->helpText = $langs->transnoentities('WeatherContactHelp');
 $item->cssClass = 'minwidth300';
 
+// Days of forecast in the box of the farm dossier of doliFarm
+$item = $formSetup->newItem('DOLIFIELD_FARM_WEATHER_DAYS');
+$item->nameText = $langs->transnoentities('WeatherFarmDays');
+$item->helpText = $langs->transnoentities('WeatherFarmDaysHelp');
+$item->defaultFieldValue = '3';
+$item->cssClass = 'maxwidth75';
+
 // Measured values: stations of ItaliaMeteo MeteoHub (open data, no account)
 $formSetup->newItem('WeatherMeteohub')->setAsTitle();
 $item = $formSetup->newItem('DOLIFIELD_METEOHUB_ENABLED');
@@ -206,6 +213,10 @@ if ($action == 'update') {
 			$value = (is_numeric($value) && (float) $value >= $range[0] && (float) $value <= $range[1] ? (string) (float) $value : $range[2]);
 			dolibarr_set_const($db, $name, $value, 'chaine', 0, '', $conf->entity);
 		}
+	}
+	if (GETPOSTISSET('DOLIFIELD_FARM_WEATHER_DAYS')) {
+		$days = GETPOSTINT('DOLIFIELD_FARM_WEATHER_DAYS');
+		dolibarr_set_const($db, 'DOLIFIELD_FARM_WEATHER_DAYS', ($days >= 1 && $days <= 9 ? $days : 3), 'chaine', 0, '', $conf->entity);
 	}
 	if (GETPOSTISSET('DOLIFIELD_WEATHER_RAIN_HOURS')) {
 		$hours = GETPOSTINT('DOLIFIELD_WEATHER_RAIN_HOURS');
