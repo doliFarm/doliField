@@ -229,18 +229,18 @@ WeatherHours = Hours
 WeatherAttributionMeteohub = Measured data: ItaliaMeteo MeteoHub (%s), licence CC BY 4.0.
 WeatherStationNotSearched = Station not searched yet: the scheduled job "Measured data of the stations" does it
 
-# Weather of a farm (box of the farm dossier of doliFarm)
-WeatherFarmTitle = Weather of the farm
-WeatherFarmDetails = Details
-WeatherFarmNoPoint = No plot of the farm has a weather point: latitude and longitude are needed.
-WeatherFarmNoForecast = Forecasts not downloaded yet.
-WeatherFarmNow = Now
-WeatherFarmRh = RH %s %%
-WeatherFarmWind = wind %s m/s
-WeatherFarmRain = rain %s mm
-WeatherFarmMeasured = measured at %s at %s
-WeatherFarmForecastNow = forecast
-WeatherFarmTminTmax = Min / max
-WeatherFarmMorePoints = (point of %s plots out of %s)
-WeatherFarmDays = Days of forecast in the farm dossier
-WeatherFarmDaysHelp = Days of forecast in the weather box of the card of the farm dossier (from 1 to 9). Default 3.
+# Weather of plots (boxes of the field notebook, of the production plan and of the plot)
+WeatherBoxDetails = Details
+WeatherBoxNoPoint = No weather point: the latitude and longitude of the plot are needed.
+WeatherBoxNoForecast = Forecasts not downloaded yet.
+WeatherBoxNow = Now
+WeatherBoxPlot = Plot
+WeatherBoxWindow = Window to treat
+WeatherBoxRh = RH %s %%
+WeatherBoxWind = wind %s m/s
+WeatherBoxRain = rain %s mm
+WeatherBoxMeasured = measured at %s at %s
+WeatherBoxForecastNow = forecast
+WeatherBoxTminTmax = Min / max
+WeatherBoxDays = Days of forecast in the weather boxes
+WeatherBoxDaysHelp = Days of forecast in the weather boxes of the field notebook, of the production plan and of the plot (from 1 to 9). Default 3.

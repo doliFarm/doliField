@@ -2347,56 +2347,51 @@ class DoliFieldWeather
 
 
 	/*
-	 * Weather of a farm
+	 * Weather of plots (boxes of the pages)
 	 */
 
 	/**
-	 * Weather points of a farm: the grid point that serves most of its plots, and the station of MeteoHub most used
-	 * by its plots
+	 * Weather points of some plots: the grid point (first by priority) and the station of MeteoHub, if any
 	 *
-	 * @param	int		$socid	Farm (third party)
-	 * @return	array{grid:?array<string,mixed>,observed:?array<string,mixed>,plotid:int,nbplots:int,nbpoints:int,nbpointplots:int}
+	 * @param	int[]	$plotids	Plots of doliFarm
+	 * @return	array<int,array{grid:?array<string,mixed>,observed:?array<string,mixed>}>	By plot (only the plots with a point)
 	 */
-	public function getFarmPoints(int $socid): array
+	public function getPlotPoints(array $plotids): array
 	{
 		global $conf;
 
-		$result = array('grid' => null, 'observed' => null, 'plotid' => 0, 'nbplots' => 0, 'nbpoints' => 0, 'nbpointplots' => 0);
-		$sql = "SELECT wp.fk_station, s.source, COUNT(DISTINCT wp.fk_plot) as nb, MIN(wp.fk_plot) as plotid";
-		$sql .= " FROM ".$this->db->prefix()."dolifield_weather_plot as wp";
-		$sql .= " INNER JOIN ".$this->db->prefix()."dolifield_weather_station as s ON s.rowid = wp.fk_station";
-		$sql .= " INNER JOIN ".$this->db->prefix()."dolifarm_plot as pl ON pl.rowid = wp.fk_plot";
-		$sql .= " WHERE wp.entity = ".((int) $conf->entity)." AND pl.fk_soc = ".((int) $socid);
-		$sql .= " GROUP BY wp.fk_station, s.source ORDER BY COUNT(DISTINCT wp.fk_plot) DESC, wp.fk_station";
-		$resql = $this->db->query($sql);
-		if (!$resql) {
-			$this->error = $this->db->lasterror();
-			return $result;
-		}
-		$best = array();
-		while ($obj = $this->db->fetch_object($resql)) {
-			if (!isset($best[$obj->source])) {
-				$best[$obj->source] = array('id' => (int) $obj->fk_station, 'nb' => (int) $obj->nb, 'plotid' => (int) $obj->plotid);
-			}
-			if ($obj->source == self::SOURCE_ERA5LAND) {
-				$result['nbpoints']++;
-				$result['nbplots'] += (int) $obj->nb;
-			}
-		}
-		$this->db->free($resql);
-		if (!isset($best[self::SOURCE_ERA5LAND])) {
-			return $result;
+		$plotids = array_filter(array_map('intval', $plotids));
+		if (!count($plotids)) {
+			return array();
 		}
 		$stations = $this->getStations();
 		if ($stations === false) {
-			return $result;
+			return array();
 		}
-		$result['grid'] = $stations[$best[self::SOURCE_ERA5LAND]['id']] ?? null;
-		$result['plotid'] = $best[self::SOURCE_ERA5LAND]['plotid'];
-		$result['nbpointplots'] = $best[self::SOURCE_ERA5LAND]['nb'];
-		if (isset($best[self::SOURCE_METEOHUB])) {
-			$result['observed'] = $stations[$best[self::SOURCE_METEOHUB]['id']] ?? null;
+		$sql = "SELECT fk_plot, fk_station FROM ".$this->db->prefix()."dolifield_weather_plot";
+		$sql .= " WHERE entity = ".((int) $conf->entity)." AND fk_plot IN (".$this->db->sanitize(implode(',', $plotids)).")";
+		$sql .= " ORDER BY fk_plot, priority, distance_km";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			$this->error = $this->db->lasterror();
+			return array();
 		}
+		$result = array();
+		while ($obj = $this->db->fetch_object($resql)) {
+			$station = $stations[(int) $obj->fk_station] ?? null;
+			if ($station === null) {
+				continue;
+			}
+			$plotid = (int) $obj->fk_plot;
+			if (!isset($result[$plotid])) {
+				$result[$plotid] = array('grid' => null, 'observed' => null);
+			}
+			$kind = ($station['source'] == self::SOURCE_METEOHUB ? 'observed' : 'grid');
+			if ($result[$plotid][$kind] === null) {
+				$result[$plotid][$kind] = $station;
+			}
+		}
+		$this->db->free($resql);
 		return $result;
 	}
 

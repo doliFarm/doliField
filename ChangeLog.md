@@ -1,5 +1,12 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.4.2 (2026-12-03)
+
+Meteo per appezzamento al posto del meteo dell'azienda (0.4.1). Nessuna riattivazione.
+
+- `lib/dolifield_plotweather.lib.php` (al posto di `dolifield_farm.lib.php`): riquadro di un appezzamento (`dolifieldPlotWeatherBox()`) e tabella con una riga per appezzamento (`dolifieldPlotsWeatherTable()`); `getPlotPoints()` al posto di `getFarmPoints()`.
+- Configurazione: "Giorni di previsione nei riquadri meteo" (`DOLIFIELD_WEATHER_BOX_DAYS`, predefinito 3) al posto di "Giorni di previsione nel fascicolo".
+
 ## 0.4.1 (2026-12-03)
 
 Meteo dell'azienda per il fascicolo di doliFarm. Nessuna riattivazione.

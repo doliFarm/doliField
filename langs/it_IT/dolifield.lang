@@ -230,18 +230,18 @@ WeatherHours = Ore
 WeatherAttributionMeteohub = Dati misurati: ItaliaMeteo MeteoHub (%s), licenza CC BY 4.0.
 WeatherStationNotSearched = Stazione non ancora cercata: lo fa il processo pianificato "Dati misurati delle stazioni"
 
-# Weather of a farm (box of the farm dossier of doliFarm)
-WeatherFarmTitle = Meteo dell'azienda
-WeatherFarmDetails = Dettagli
-WeatherFarmNoPoint = Nessun appezzamento dell'azienda ha un punto meteo: servono latitudine e longitudine.
-WeatherFarmNoForecast = Previsioni non ancora scaricate.
-WeatherFarmNow = Adesso
-WeatherFarmRh = UR %s %%
-WeatherFarmWind = vento %s m/s
-WeatherFarmRain = pioggia %s mm
-WeatherFarmMeasured = misurato a %s alle %s
-WeatherFarmForecastNow = previsione
-WeatherFarmTminTmax = Min / max
-WeatherFarmMorePoints = (punto di %s appezzamenti su %s)
-WeatherFarmDays = Giorni di previsione nel fascicolo
-WeatherFarmDaysHelp = Giorni di previsione nel riquadro meteo della scheda del fascicolo aziendale (da 1 a 9). Predefinito 3.
+# Weather of plots (boxes of the field notebook, of the production plan and of the plot)
+WeatherBoxDetails = Dettagli
+WeatherBoxNoPoint = Nessun punto meteo: servono latitudine e longitudine dell'appezzamento.
+WeatherBoxNoForecast = Previsioni non ancora scaricate.
+WeatherBoxNow = Adesso
+WeatherBoxPlot = Appezzamento
+WeatherBoxWindow = Finestra per trattare
+WeatherBoxRh = UR %s %%
+WeatherBoxWind = vento %s m/s
+WeatherBoxRain = pioggia %s mm
+WeatherBoxMeasured = misurato a %s alle %s
+WeatherBoxForecastNow = previsione
+WeatherBoxTminTmax = Min / max
+WeatherBoxDays = Giorni di previsione nei riquadri meteo
+WeatherBoxDaysHelp = Giorni di previsione nei riquadri meteo del quaderno di campagna, del piano di produzione e dell'appezzamento (da 1 a 9). Predefinito 3.
