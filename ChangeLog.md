@@ -1,5 +1,15 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.4.0 (2026-12-03)
+
+Meteo, fase M3: dati misurati delle stazioni di ItaliaMeteo MeteoHub, solo servizio aperto (decisioni del 03/12/2026). Da installare con doliFarm 1.14.0 e doliTrace 1.10.0. **Riattivare doliField** (lavoro pianificato nuovo).
+
+- **Stazione misurata di ogni appezzamento**: la stazione più vicina che misura temperatura e pioggia, entro 15 km (configurabile), dalle reti con licenza CC BY di MeteoHub (in Sicilia la rete regionale con le stazioni SIAS; escluse le stazioni amatoriali e le boe). Servizio aperto senza account: dà solo gli ultimi giorni (circa 10, al massimo 3 per richiesta), quindi lo storico misurato si costruisce dal collegamento e i dati orari si tengono sempre. La ricerca si ripete ogni settimana o quando cambiano gli appezzamenti.
+- **Nuovo lavoro pianificato** "Dati misurati delle stazioni" (`cronObserved`, ogni ora): carica le ore complete dal giorno prima dell'ultimo caricato (al primo giro 9 giorni), in ore UTC (medie; pioggia sommata solo con almeno l'80% dei passi dell'ora; valori non affidabili esclusi), e i giorni.
+- Il punto della griglia ERA5-Land resta il primo punto dell'appezzamento (storico, previsioni, widget, PWA). **Condizioni dei trattamenti e delle operazioni**: per ogni ora la temperatura misurata dalla stazione sostituisce quella della griglia, i valori che la stazione non misura (vento, umidità) restano quelli della griglia; il testo copiato dice "Fonte: stazione, <nome>".
+- Scheda Meteo dell'appezzamento: riga "Stazione misurata" (nome, distanza, rete, ultimo caricamento) e tabella degli ultimi giorni misurati con l'attribuzione della rete. Elenco dei punti meteo con le stazioni; "Aggiorna ora" carica anche le stazioni.
+- Configurazione: "Usa le stazioni di MeteoHub" (attivo) e "Distanza massima della stazione (km)".
+
 ## 0.3.8 (2026-12-02)
 
 Nome "Sensori e meteo" (audit 02 di doliFarm, fase 1). Da installare con doliFarm 1.14.0. Nessuna riattivazione.

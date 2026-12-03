@@ -122,6 +122,7 @@ print '<div class="fichecenter"><div class="underbanner clearboth"></div>';
 $hascoords = ($object->geo_lat !== null && $object->geo_lat !== '' && $object->geo_lon !== null && $object->geo_lon !== '' && ((float) $object->geo_lat != 0 || (float) $object->geo_lon != 0));
 $points = $weather->getPlotStations((int) $object->id);
 $station = (count($points) ? $points[0] : null);
+$observed = null;
 
 if (!$hascoords) {
 	print '<br><div class="warning">'.$langs->trans('WeatherPlotNoCoords').'</div>';
@@ -157,6 +158,33 @@ if ($station !== null) {
 	}
 	if ($user->hasRight('dolifield', 'weather', 'write')) {
 		print ' <a class="butActionSmall" href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?id='.((int) $object->id).'&action=forecast&token='.newToken()).'">'.$langs->trans('WeatherForecastUpdate').'</a>';
+	}
+	print '</td></tr>';
+	// Station of MeteoHub: measured values
+	foreach ($points as $point) {
+		if ($point['source'] == DoliFieldWeather::SOURCE_METEOHUB) {
+			$observed = $point;
+			break;
+		}
+	}
+	print '<tr><td>'.$langs->trans('WeatherStation').'</td><td>';
+	if ($observed !== null) {
+		$network = explode('/', $observed['code'])[0];
+		print dol_escape_htmltag($observed['label']).' <span class="opacitymedium">('.$langs->trans('WeatherDistance', DoliFieldWeather::num($observed['distance_km'])).', '.$langs->trans('WeatherNetwork', dol_escape_htmltag($network)).')</span>';
+		if ($observed['date_last_load']) {
+			print '<br><span class="small">'.$langs->trans('WeatherObservedLast', dol_print_date($observed['date_last_load'], 'dayhour', 'tzuserrel')).'</span>';
+		} else {
+			print '<br><span class="small opacitymedium">'.$langs->trans('WeatherObservedTodo').'</span>';
+		}
+		if ($observed['nb_errors'] > 0 && $observed['last_error'] !== '') {
+			print ' <span class="error small">'.dol_escape_htmltag($observed['last_error']).'</span>';
+		}
+	} elseif (!DoliFieldWeather::meteohubEnabled()) {
+		print '<span class="opacitymedium">'.$langs->trans('WeatherStationDisabled').'</span>';
+	} elseif (!getDolGlobalInt('DOLIFIELD_METEOHUB_SEARCH_DATE')) {
+		print '<span class="opacitymedium">'.$langs->trans('WeatherStationNotSearched').'</span>';
+	} else {
+		print '<span class="opacitymedium">'.$langs->trans('WeatherStationNone', DoliFieldWeather::num(DoliFieldWeather::meteohubMaxKm(), 0)).'</span>';
 	}
 	print '</td></tr>';
 	print '</table>';
@@ -235,6 +263,37 @@ if ($station !== null) {
 			print '<div class="opacitymedium small">'.$langs->trans('WeatherNextDaysHelp').'</div>';
 		}
 		print '<div class="opacitymedium small">'.$langs->trans('WeatherAttributionMetno').'</div>';
+	}
+}
+
+// Last days measured by the station (UTC days; the open service gives only the last days: the measured history
+// starts when the station is linked)
+if ($observed !== null) {
+	$obsdays = $weather->getLastDays((int) $observed['id'], 10, DoliFieldWeather::KIND_OBSERVED);
+	if (count($obsdays)) {
+		print '<br>';
+		print load_fiche_titre($langs->trans('WeatherObservedDaysTitle', dol_escape_htmltag($observed['label'])), '', '');
+		print '<div class="div-table-responsive">';
+		print '<table class="noborder centpercent">';
+		print '<tr class="liste_titre"><th>'.$langs->trans('Date').'</th>';
+		print '<th class="right">'.$langs->trans('WeatherTmin').'</th><th class="right">'.$langs->trans('WeatherTmax').'</th>';
+		print '<th class="right">'.$langs->trans('WeatherRh').'</th><th class="right">'.$langs->trans('WeatherPrecip').'</th>';
+		print '<th class="right">'.$langs->trans('WeatherWind').'</th><th class="right">'.$langs->trans('WeatherWindMaxShort').'</th><th class="right">'.$langs->trans('WeatherHours').'</th></tr>';
+		foreach ($obsdays as $day) {
+			print '<tr class="oddeven"><td>'.dol_print_date(dol_stringtotime($day['day'].' 00:00:00', 1), 'daytext', 'gmt').'</td>';
+			print '<td class="right">'.($day['tmin'] === null ? '' : DoliFieldWeather::num((float) $day['tmin']).' °C').'</td>';
+			print '<td class="right">'.($day['tmax'] === null ? '' : DoliFieldWeather::num((float) $day['tmax']).' °C').'</td>';
+			print '<td class="right">'.($day['rh_mean'] === null ? '' : DoliFieldWeather::num((float) $day['rh_mean'], 0).' %').'</td>';
+			print '<td class="right">'.($day['precip'] === null ? '' : DoliFieldWeather::num((float) $day['precip']).' mm').'</td>';
+			print '<td class="right">'.($day['wind_mean'] === null ? '' : DoliFieldWeather::num((float) $day['wind_mean']).' m/s').'</td>';
+			print '<td class="right">'.($day['wind_max'] === null ? '' : DoliFieldWeather::num((float) $day['wind_max']).' m/s').'</td>';
+			print '<td class="right'.((int) $day['nb_hours'] < 24 ? ' opacitymedium' : '').'">'.((int) $day['nb_hours']).'</td>';
+			print '</tr>';
+		}
+		print '</table></div>';
+		$networks = DoliFieldWeather::meteohubAttributions();
+		$network = explode('/', $observed['code'])[0];
+		print '<div class="opacitymedium small">'.$langs->trans('WeatherObservedDaysHelp').' '.$langs->trans('WeatherAttributionMeteohub', dol_escape_htmltag($networks[$network] ?? $network)).'</div>';
 	}
 }
 
