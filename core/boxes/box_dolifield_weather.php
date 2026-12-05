@@ -80,6 +80,10 @@ class box_dolifield_weather extends ModeleBoxes
 			$sql .= dolifarmSqlSocFilter($user, 't.fk_soc');
 		}
 		// One farm only (dashboard of doliFarm)
+		// On the dashboard of doliFarm: the farm chosen there
+		if (empty($this->filters['fk_soc']) && function_exists('dolifarmDashBoxCurrentSocid') && dolifarmDashBoxCurrentSocid() > 0) {
+			$this->filters['fk_soc'] = dolifarmDashBoxCurrentSocid();
+		}
 		if (!empty($this->filters['fk_soc'])) {
 			$sql .= " AND t.fk_soc = ".((int) $this->filters['fk_soc']);
 		}
