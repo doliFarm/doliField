@@ -83,7 +83,8 @@ if (!isModEnabled('dolifield') || !$user->hasRight('dolifield', 'read')) {
 
 llxHeader("", $langs->trans("DoliFieldArea"), '', '', 0, 0, '', '', '', 'mod-dolifield page-index');
 
-print load_fiche_titre($langs->trans("DoliFieldArea"), '', 'fa-satellite-dish');
+dol_include_once('/dolifarm/lib/dolifarm_look.lib.php');
+print dolifarmLookHeader($langs->trans("DoliFieldArea"));
 
 print '<div class="fichecenter">';
 
