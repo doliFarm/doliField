@@ -1,6 +1,6 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
-## 0.4.4 (in sviluppo)
+## 0.4.4 (2026-12-05)
 
 Da installare con doliFarm 1.17.0. Nessuna riattivazione.
 
