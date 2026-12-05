@@ -1,5 +1,11 @@
 # CHANGELOG MODULE DOLIFIELD FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 0.4.4 (2026-12-05)
+
+Da installare con doliFarm 1.17.0. Nessuna riattivazione.
+
+- Grafica della suite (come la pagina Contatti): pagine Sensori e meteo, Punti meteo e Meteo dell'appezzamento con i colori di doliFarm e, con doliDesk, della palette scelta; intestazione comune per Sensori e meteo e Punti meteo. Il widget Meteo delle prossime 48 ore, nella dashboard di doliFarm, mostra l'azienda scelta lì.
+
 ## 0.4.3 (2026-12-03)
 
 Da installare con doliFarm 1.16.2 e doliTrace 1.12.1. Nessuna riattivazione, nessuna modifica al database.

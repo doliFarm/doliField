@@ -105,12 +105,13 @@ if ($action == 'syncplots' && $permissiontowrite) {
 $title = $langs->trans('WeatherPointsList');
 llxHeader('', $title, '', '', 0, 0, '', '', '', 'mod-dolifield page-weather');
 
-$morehtmlright = '';
+dol_include_once('/dolifarm/lib/dolifarm_look.lib.php');
+$lookactions = array();
 if ($permissiontowrite) {
-	$morehtmlright .= dolGetButtonTitle($langs->trans('WeatherSyncPlots'), '', 'fa fa-link', $_SERVER['PHP_SELF'].'?action=syncplots&token='.newToken());
-	$morehtmlright .= dolGetButtonTitle($langs->trans('WeatherRunNow'), '', 'fa fa-sync', $_SERVER['PHP_SELF'].'?action=runnow&token='.newToken());
+	$lookactions[] = '<a class="df-link" href="'.$_SERVER['PHP_SELF'].'?action=syncplots&token='.newToken().'"><span class="fa fa-link"></span> '.$langs->trans('WeatherSyncPlots').'</a>';
+	$lookactions[] = '<a class="df-link" href="'.$_SERVER['PHP_SELF'].'?action=runnow&token='.newToken().'"><span class="fa fa-sync"></span> '.$langs->trans('WeatherRunNow').'</a>';
 }
-print load_fiche_titre($title, $morehtmlright, 'fa-cloud-sun-rain');
+print dolifarmLookHeader($title, '', $lookactions);
 
 print '<p class="opacitymedium">'.$langs->trans((function_exists('dolifarmHelpKey') ? dolifarmHelpKey('WeatherPointsHelp') : 'WeatherPointsHelp')).'</p>';
 if (getDolGlobalString('DOLIFIELD_CDS_API_KEY') === '') {
